@@ -1,6 +1,6 @@
 # SiZhu Engine · 丝竹声音引擎
 
-SiZhu is a real-time synthesis engine for Chinese instruments, designed for low-power 32-bit processors. Its 54 sounds range from plucked strings and bamboo flutes to gongs and overtone singing.
+SiZhu is a real-time synthesis engine for Chinese instruments, designed for low-power processors. Its 54 sounds range from plucked strings and bamboo flutes to gongs and overtone singing.
 
 The engine is written in C and uses fixed-point arithmetic. It needs no floating-point unit or sample library. The [M-VAVE FM-1 firmware](https://github.com/du-song/fm1-sizhu) and SiZhu Studio in the browser are two examples of hosts that use it.
 
@@ -46,7 +46,7 @@ SiZhu’s original code and registry are licensed under [AGPL-3.0-only](LICENSE)
 
 ## 简体中文
 
-丝竹是一款面向低功耗 32 位处理器的中国民族乐器实时合成引擎，能合成古筝、竹笛、锣、呼麦等 54 种音色。
+丝竹是一款面向低功耗处理器的中国民族乐器实时合成引擎，能合成古筝、竹笛、锣、呼麦等 54 种音色。
 
 引擎用 C 语言编写，采用定点运算，无需硬件浮点单元或采样库。[M-VAVE FM-1 丝竹固件](https://github.com/du-song/fm1-sizhu)和浏览器里的丝竹编曲室都使用这套引擎。
 
