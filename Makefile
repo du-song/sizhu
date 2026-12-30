@@ -1,10 +1,11 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 PYTHON ?= python3
 CFLAGS ?= -O2
 .PHONY: test tables
 test: build/render
 	$(PYTHON) tools/check.py
 	./build/render
+	$(PYTHON) tests/check_samples.py ./build/render
 
 tables:
 	$(PYTHON) tools/check.py --generated

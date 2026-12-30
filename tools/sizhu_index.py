@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 """Regenerate the FM-1 slot map after intentional registry changes."""
 import sizhu_registry as reg
 

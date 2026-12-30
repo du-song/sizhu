@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 """Export a verified overlay for a Felucca host, without changing its checkout."""
 import argparse
 from pathlib import Path
@@ -17,6 +17,4 @@ if __name__ == '__main__':
         target.parent.mkdir(parents=True, exist_ok=True)
         copyfile(ROOT/name, target)
     compare(out, SHARED)
-    # Keep the full license texts in the exported source as well.
-    copyfile(ROOT/'LICENSES/GPL-3.0-only.txt', out/'LICENSES/GPL-3.0-only.txt')
     copyfile(ROOT/'LICENSE', out/'LICENSES/AGPL-3.0-only.txt')

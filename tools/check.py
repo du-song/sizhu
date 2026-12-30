@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 """Check the SiZhu source tree and compare any number of firmware checkouts."""
 import argparse
 import csv
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE = tuple('firmware/src/' + f for f in (
     'eng_sizhu.c', 'sizhu_waves.h', 'sizhu_labels.h', 'sizhu_glyphs.h', 'sizhu_index.h'))
 DATA = tuple('registry/' + f for f in (
-    'engine.json', 'play.csv', 'instruments.csv', 'initial-ids.csv', 'ctis.csv'))
+    'engine.json', 'play.csv', 'instruments.csv', 'initial-ids.csv'))
 GENERATORS = tuple('tools/' + f for f in (
     'gen_sizhu.py', 'gen_sizhu_labels.py', 'sizhu_registry.py', 'family.py'))
 SHARED = CORE + DATA + GENERATORS
