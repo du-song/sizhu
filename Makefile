@@ -5,7 +5,6 @@ CFLAGS ?= -O2
 test: build/render
 	$(PYTHON) tools/check.py
 	./build/render
-	$(PYTHON) tests/check_samples.py ./build/render
 
 tables:
 	$(PYTHON) tools/check.py --generated

@@ -8,8 +8,6 @@ SiZhu synthesizes 54 instrument sounds for the M-VAVE FM-1. Each voice has indep
 
 With Python 3, Make, and a C11 compiler installed, run `make test`. The test checks for silence, compares two parts, and verifies that every preset responds to K1.
 
-It also compares the SHA-256 digest of 29,030,400 rendered samples with the [original engine at 16abe5c](https://github.com/du-song/sizhu-engine/commit/16abe5cdb89dedcf0f558cde934a5fab227c293b). Each preset is tested at 12 pitches with its default settings and with K1 through K4 set to 96 one at a time.
-
 With NumPy installed, run `make tables` to regenerate the wavetables in a temporary directory and compare them with the checked-in files.
 
 ## Integrate with a host
@@ -50,8 +48,6 @@ All 250 SiZhu IDs and keys remain stable. The [registry](registry/instruments.cs
 ### 验证
 
 安装 Python 3、Make 和 C11 编译器后，运行 `make test`。测试逐个检查每种音色是否出声、两轨输出电平是否一致，以及调节 K1 后电平是否变化。
-
-测试还将 29,030,400 个输出采样值的 SHA-256 摘要与[原版引擎 16abe5c](https://github.com/du-song/sizhu-engine/commit/16abe5cdb89dedcf0f558cde934a5fab227c293b) 的基准摘要比对。每种音色测试 12 个音高，每个音高先使用默认设置，再逐一将 K1 至 K4 中的一个旋钮调至 96。
 
 安装 NumPy 后，运行 `make tables`，在临时目录中重建波表并与仓库中的文件比对。
 
