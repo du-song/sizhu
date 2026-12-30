@@ -10,7 +10,7 @@ Press **Play** in Studio to hear the guzheng, erhu and dizi in turn. Select the 
 
 ## Playing techniques
 
-The four knobs follow the instrument. Hold a note on the guzheng and turn K1 up to about 70% to hear a steady stream of plucks. Switch to the erhu and K1 controls the back-and-forth motion of the bow.
+Each instrument has four technique controls (K1–K4). On guzheng, set K1 to about 70% and sustain a note to hear repeated plucks. On erhu, K1 controls bow tremolo.
 
 | Instrument | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ SiZhu’s original code and registry are licensed under [AGPL-3.0-only](LICENSE)
 
 ### 演奏技法
 
-四个旋钮的作用随乐器而变。用古筝按住一个音，把 K1 调到约 70%，就能听到连续的摇指。换成二胡，K1 控制的就是颤弓。
+每种乐器都有四个技法参数（K1–K4）。用古筝音色时，把 K1 设为约 70%，奏一个长音，就能听到连续的摇指。换成二胡，K1 则控制颤弓。
 
 | 乐器 | K1 | K2 | K3 | K4 |
 | --- | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ SiZhu’s original code and registry are licensed under [AGPL-3.0-only](LICENSE)
 
 [声音引擎](firmware/src/eng_sizhu.c)把合成波形、噪声和共振结合起来，模拟演奏时的细节。比如二胡换弓时，左手的滑音可以继续。古琴滑音时，音高的变化和手指擦过琴弦的声音取决于同一个滑指动作。
 
-[演奏技法表](registry/play.csv)列出了全部 54 种音色的旋钮功能和试听提示。
+[演奏技法表](registry/play.csv)列出了全部 54 种音色的技法参数和试听提示。
 
 ### 构建与测试
 
