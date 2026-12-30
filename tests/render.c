@@ -1,69 +1,72 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Minimal host for the MIT Felucca Engines interface.
 #include <assert.h>
-#include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include "fe_tables.h"
-#define NVOICE 8
-#define NPART 2
-#include "host/felucca_engine.h"
-enum { P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7 };
-typedef struct track { int16_t p[8]; voice_t v[NVOICE]; } track_t;
-static track_t trk[NPART];
-#include "host/dsp.c"
+#include "sizhu.h"
 
-// Each test part gets exactly the storage advertised by the engine.
-static void *state[NPART];
-#define ENG_MEM(part) state[part]
-#define ENG_MEM_FITS(name, bytes) _Static_assert((bytes) <= UINT16_MAX, name " exceeds engine_t.mem")
-#include "eng_sizhu.c"
-
-static uint64_t render(unsigned part, unsigned id, int use_k1)
+static uint64_t render(const sizhu_preset *preset, sizhu_voice *voice)
 {
-    track_t *t = trk + part;
-    memset(t, 0, sizeof *t);
-    memset(state[part], 0, ENG_SIZHU.mem);
-    const preset_t *p = &ENG_SIZHU.presets[id];
-    for (int i = 0; i < 8; i++) t->p[i] = p->e[i];
-    assert(t->p[P_E0] == (int)id);
-    if (use_k1) t->p[ENG_SIZHU.knob[0]] = 96;
-    voice_t *v = &t->v[0];
-    v->note = 60;
-    v->gate = 1;
-    v->vel = 104;
-    vmod_t mod = {.pitch16 = v->note * 16, .amp1 = 24000, .envq15 = 32767};
-    mod.inc = pitch_inc(mod.pitch16);
-    ENG_SIZHU.note_on(t, v);
+    sizhu_init(voice);
+    sizhu_note_on(voice, preset, 60, 104);
     uint64_t energy = 0;
-    for (int k = 0; k < 280; k++) {
-        int32_t out[CTL] = {0};
-        if (k == 200) v->gate = 0;
-        ENG_SIZHU.render(t, v, out, CTL, &mod);
-        for (unsigned j = 0; j < CTL; j++)
+    for (int b = 0; b < 280; b++) {
+        int32_t out[SIZHU_BLOCK_FRAMES] = {0};
+        if (b == 200) sizhu_note_off(voice);
+        sizhu_render(voice, preset, out, 24000);
+        for (unsigned j = 0; j < SIZHU_BLOCK_FRAMES; j++)
             energy += out[j] < 0 ? -(int64_t)out[j] : out[j];
-        v->age += CTL;
-        mod.amp0 = mod.amp1;
     }
-    if (!energy) fprintf(stderr, "Silent preset %s\n", p->name);
     assert(energy > 0);
     return energy;
 }
 
 int main(void)
 {
-    assert(ENG_SIZHU.npresets == NELEM(sz_bodies));
-    for (unsigned part = 0; part < NPART; part++) {
-        state[part] = malloc(ENG_SIZHU.mem);
-        if (!state[part]) return EXIT_FAILURE;
+    sizhu_preset p;
+    sizhu_voice a, b;
+    assert(sizhu_preset_count() == 54);
+    assert(!sizhu_preset_id(54));
+    assert(!sizhu_load_preset(&p, 0));
+    assert(!sizhu_load_preset(&p, 4));  // Reserved.
+    assert(!sizhu_load_preset(&p, UINT16_MAX));
+    for (unsigned i = 0; i < sizhu_preset_count(); i++) {
+        assert(sizhu_load_preset(&p, sizhu_preset_id(i)));
+        assert(p.params[SIZHU_MODEL] == (int)i);
+        uint64_t normal = render(&p, &a);
+        assert(normal == render(&p, &b));
+        p.params[SIZHU_K1] = 96;
+        assert(normal != render(&p, &b));
     }
-    for (unsigned i = 0; i < ENG_SIZHU.npresets; i++) {
-        uint64_t a = render(0, i, 0);
-        assert(a == render(1, i, 0));
-        assert(a != render(1, i, 1));
+    const int variants[][3] = {{98, 97, 0}, {99, 97, 127}, {17, 16, 0}, {18, 16, 127}};
+    for (unsigned i = 0; i < 4; ++i) {
+        sizhu_preset base;
+        assert(sizhu_load_preset(&p, variants[i][0]));
+        assert(sizhu_load_preset(&base, variants[i][1]));
+        assert(p.id == variants[i][0] && p.params[SIZHU_MODEL] == base.params[SIZHU_MODEL]);
+        assert(strcmp(p.name, base.name) != 0);
+        assert(p.params[SIZHU_K4] == variants[i][2]);
     }
-    for (unsigned part = 0; part < NPART; part++) free(state[part]);
-    printf("%d presets passed at %d Hz\n", ENG_SIZHU.npresets, FS);
-    return EXIT_SUCCESS;
+
+    // An existing mix must survive rendering and a zero-gain voice must add silence.
+    assert(sizhu_load_preset(&p, 33));
+    sizhu_init(&a);
+    sizhu_note_on(&a, &p, 64, 96);
+    b = a;
+    for (int block = 0; block < 16; ++block) {
+        int32_t mono[SIZHU_BLOCK_FRAMES] = {0}, mix[SIZHU_BLOCK_FRAMES];
+        for (int i = 0; i < SIZHU_BLOCK_FRAMES; ++i) mix[i] = 17;
+        if (block == 12) {
+            sizhu_note_off(&a);
+            sizhu_note_off(&b);
+        }
+        int level = block >= 12 ? 0 : 24000;
+        sizhu_render(&a, &p, mono, level);
+        sizhu_render(&b, &p, mix, level);
+        for (int i = 0; i < SIZHU_BLOCK_FRAMES; ++i) {
+            assert(mix[i] == mono[i] + 17);
+            if (block > 12) assert(!mono[i]);
+        }
+    }
+    printf("Standalone: %u presets, variants, mixing and release passed at %d Hz\n",
+           sizhu_preset_count(), SIZHU_SAMPLE_RATE);
 }

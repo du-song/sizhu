@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Regenerate the FM-1 slot map after intentional registry changes."""
-import sizhu_registry as reg
+"""Regenerate preset and ID tables after intentional registry edits."""
+from sizhu_registry import ROOT, generated, validate
 
 if __name__ == '__main__':
-    reg.validate()
-    reg.check_models()
-    (reg.ROOT/'firmware/src/sizhu_index.h').write_text(reg.make_header(), encoding='utf8')
+    validate()
+    for path, text in generated().items():
+        (ROOT/path).write_text(text, encoding='utf8')

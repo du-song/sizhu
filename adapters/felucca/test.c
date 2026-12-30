@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Minimal host for the MIT Felucca Engines interface.
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "fe_tables.h"
+#define NVOICE 8
+#define NPART 2
+#include "host/felucca_engine.h"
+enum { P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7 };
+typedef struct track { int16_t p[8]; voice_t v[NVOICE]; } track_t;
+static track_t trk[NPART];
+#include "host/dsp.c"
+
+// Each test part gets exactly the storage advertised by the engine.
+static void *state[NPART];
+#define ENG_MEM(part) state[part]
+#define ENG_MEM_FITS(name, bytes) _Static_assert((bytes) <= UINT16_MAX, name " exceeds engine_t.mem")
+#include "eng_sizhu.c"
+
+static uint64_t render(unsigned part, unsigned id, int use_k1)
+{
+    track_t *t = trk + part;
+    memset(t, 0, sizeof *t);
+    memset(state[part], 0, ENG_SIZHU.mem);
+    const preset_t *p = &ENG_SIZHU.presets[id];
+    for (int i = 0; i < 8; i++) t->p[i] = p->e[i];
+    assert(t->p[P_E0] == (int)id);
+    if (use_k1) t->p[ENG_SIZHU.knob[0]] = 96;
+    voice_t *v = &t->v[0];
+    v->note = 60;
+    v->gate = 1;
+    v->vel = 104;
+    vmod_t mod = {.pitch16 = v->note * 16, .amp1 = 24000, .envq15 = 32767};
+    mod.inc = pitch_inc(mod.pitch16);
+    ENG_SIZHU.note_on(t, v);
+    uint64_t energy = 0;
+    for (int k = 0; k < 280; k++) {
+        int32_t out[CTL] = {0};
+        if (k == 200) v->gate = 0;
+        ENG_SIZHU.render(t, v, out, CTL, &mod);
+        for (unsigned j = 0; j < CTL; j++)
+            energy += out[j] < 0 ? -(int64_t)out[j] : out[j];
+        v->age += CTL;
+        mod.amp0 = mod.amp1;
+    }
+    if (!energy) fprintf(stderr, "Silent preset %s\n", p->name);
+    assert(energy > 0);
+    return energy;
+}
+
+int main(void)
+{
+    assert(ENG_SIZHU.npresets == NELEM(sz_bodies));
+    for (unsigned part = 0; part < NPART; part++) {
+        state[part] = malloc(ENG_SIZHU.mem);
+        if (!state[part]) return EXIT_FAILURE;
+    }
+    for (unsigned i = 0; i < ENG_SIZHU.npresets; i++) {
+        uint64_t a = render(0, i, 0);
+        assert(a == render(1, i, 0));
+        assert(a != render(1, i, 1));
+    }
+    for (unsigned part = 0; part < NPART; part++) free(state[part]);
+    printf("%d presets passed at %d Hz\n", ENG_SIZHU.npresets, FS);
+    return EXIT_SUCCESS;
+}
