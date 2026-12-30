@@ -1,83 +1,86 @@
 # SiZhu Engine · 丝竹声音引擎
 
-SiZhu synthesizes 54 instrument sounds for the M-VAVE FM-1. Each voice has independent controls for timbre, dynamics, and playing technique. The host provides the performance interface, sequencer, mixer, and device drivers.
+SiZhu is a real-time synthesis engine for Chinese instruments. Its 54 sounds range from plucked strings and bamboo flutes to gongs and overtone singing. The same C engine runs on the [M-VAVE FM-1](https://github.com/du-song/fm1-sizhu) and in your browser through SiZhu Studio.
 
-[简体中文](#简体中文)
+**[Hear one phrase on three instruments][demo]** · [Explore all 54 sounds](https://sizhu.rollingcode.org/instruments/) · [简体中文](#简体中文)
 
-## Run the tests
+Press **Play** in Studio to hear the guzheng, erhu and dizi in turn. Select the erhu track, choose **Track defaults** in the technique controls, and raise **K3 (bow pressure)**. Play the phrase again and listen to how the bow grips the string. You can try this without an FM-1.
 
-With Python 3, Make, and a C11 compiler installed, run `make test`. The test checks for silence, compares two parts, and verifies that every preset responds to K1.
+## Playing techniques
 
-With NumPy installed, run `make tables` to regenerate the wavetables in a temporary directory and compare them with the checked-in files.
+The four knobs follow the instrument. Hold a note on the guzheng and turn K1 up to about 70% to hear a steady stream of plucks. Switch to the erhu and K1 controls the back-and-forth motion of the bow.
 
-## Integrate with a host
+| Instrument | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| Guzheng 古筝 | Repeated plucks | Vibrato | String sweep | Harmonics |
+| Erhu 二胡 | Bow tremolo | Vibrato | Bow pressure | Slide |
+| Dizi 竹笛 | Tonguing | Breath vibrato | Flutter tonguing | Bangdi to qudi |
 
-The [minimal test host](tests/render.c) shows how to use Felucca’s `ENG_SIZHU` interface at 44.1 kHz with 32 frames per block. Save the stable instrument IDs from the [registry](registry/engine.json) in projects and map them to preset slots at runtime.
+The [engine](firmware/src/eng_sizhu.c) uses fixed-point arithmetic to combine synthesized waveforms, noise and resonances. On erhu, the bow can change direction while the left hand continues a slide. On guqin, the same finger movement shapes both the pitch and the scrape against the string.
 
-For Liushang, run `make prepare` in the host checkout first to unpack its offline source. Then run these commands from the engine repository.
+See the [playing guide](registry/play.csv) for all 54 presets, their four controls and what to listen for.
 
-```sh
-# Compare the engine with the copies pinned by both hosts.
-python3 tools/check.py ../fm1-sizhu/src ../fm1-liushang/upstream/src
+## Build and test
 
-# Export the shared files and licenses to a new directory for review.
-python3 tools/export.py build/overlay
-```
+Run `make test` with Python 3, Make and a C11 compiler. The tests validate the instrument registry and render each preset on two parts to check for silence, consistent output levels and a response to K1. With NumPy installed, `make tables` regenerates the wavetables in a temporary directory and compares them with the checked-in files.
 
-Hosts upgrading from `16abe5c` must drop `registry/ctis.csv` from their engine import lists. Keep any CTIS lookup data in a separate catalog. Remove dependencies on the old `ctis` column before importing the new registry.
+## Use the engine in a host
 
-When updating a host, record the engine commit in the host repository, review the diff, and rerun the host tests. Firmware builds work offline.
+The [minimal C host](tests/render.c) shows how to load a preset, start a note and call `ENG_SIZHU.render` at 44.1 kHz in blocks of 32 frames. The host handles voice allocation, sequencing, mixing and audio output.
 
-## License and attribution
+Save the permanent ID from [instruments.csv](registry/instruments.csv) in project files. Use the `slots` array in [engine.json](registry/engine.json) to find the preset at runtime. For example, erhu has ID `33` and occupies slot `1` in the current bank, counting from zero.
 
-The original SiZhu engine, tools, tests, and registry are licensed under [AGPL-3.0-only](LICENSE) starting with this revision. This standalone engine was extracted from [fm1-sizhu at bccd19e](https://github.com/du-song/fm1-sizhu/commit/bccd19ed2dda517adee1818afbab6907506a03724c6a491e71ef0b1d40ea476e). Earlier releases and host firmware retain their existing licenses.
+Run `python3 tools/export.py build/overlay` to copy the source, registry, generators and licenses into a new directory. After importing the files, run `python3 tools/check.py PATH_TO_HOST_SRC` to compare the host’s copy with this checkout.
 
-- The [Felucca Engines interface, DSP helpers, and table generator](tests/host/) by Leo Kuroshita, Hügelton Instruments, retain their [MIT license](LICENSES/MIT-Felucca-Engines.txt).
-- The LCD glyphs use Noto Sans SC under the [SIL Open Font License 1.1](LICENSES/OFL-NotoSansSC.txt).
+## License and credits
 
-### CTIS reference data
+SiZhu’s original code and registry are licensed under [AGPL-3.0-only](LICENSE).
 
-[CCMusic CTIS](https://huggingface.co/datasets/ccmusic-database/CTIS) was an acoustic reference for some of the hand-tuned synthesis parameters. The dataset is licensed separately under CC BY-NC-ND 4.0. The engine builds offline without the recordings or the [legacy code and label mapping](https://github.com/du-song/sizhu-engine/tree/16abe5cdb89dedcf0f558cde934a5fab227c293b/registry).
-
-All 250 SiZhu IDs and keys remain stable. The [registry](registry/instruments.csv) keeps the names of all playable instruments. For 165 reserved entries whose display names came from CTIS, use the stable key or join a separate catalog by ID.
+- The [Felucca Engines interface, DSP helpers and table generator](tests/host/) by Leo Kuroshita of Hügelton Instruments are [MIT-licensed](LICENSES/MIT-Felucca-Engines.txt).
+- The LCD glyphs come from Noto Sans SC under the [SIL Open Font License 1.1](LICENSES/OFL-NotoSansSC.txt).
+- [CCMusic CTIS](https://huggingface.co/datasets/ccmusic-database/CTIS) served as an acoustic reference for tuning the instrument models. The dataset is separately licensed under CC BY-NC-ND 4.0. No recordings or CTIS catalog are bundled with the engine.
 
 ## 简体中文
 
-丝竹为 M-VAVE FM-1 合成 54 种音色。每个声部可独立控制音色、力度和演奏技法。演奏界面、编曲、混音与设备驱动由宿主提供。
+丝竹是一款中国民族乐器实时合成引擎，能合成古筝、竹笛、锣、呼麦等 54 种音色。[M-VAVE FM-1 丝竹固件](https://github.com/du-song/fm1-sizhu)和浏览器里的丝竹编曲室共用同一套 C 语言声音引擎。
 
-### 验证
+**[在编曲室听三种乐器演奏同一句旋律][demo-zh]** · [试听全部 54 种音色](https://sizhu.rollingcode.org/zh-hans/instruments/)
 
-安装 Python 3、Make 和 C11 编译器后，运行 `make test`。测试逐个检查每种音色是否出声、两轨输出电平是否一致，以及调节 K1 后电平是否变化。
+在编曲室点「试听」，依次听古筝、二胡和竹笛。选中二胡轨，在技法设置中选择「整轨默认值」，调高 **K3（弓压）** 再听一遍，留意弓毛与琴弦摩擦的声音。无需连接 FM-1。
 
-安装 NumPy 后，运行 `make tables`，在临时目录中重建波表并与仓库中的文件比对。
+### 演奏技法
 
-### 接入
+四个旋钮的作用随乐器而变。用古筝按住一个音，把 K1 调到约 70%，就能听到连续的摇指。换成二胡，K1 控制的就是颤弓。
 
-[最小测试宿主](tests/render.c) 演示如何使用 Felucca 的 `ENG_SIZHU` 接口。采样率为 44.1 kHz，每块 32 帧。保存工程时使用[乐器注册表](registry/engine.json)中的稳定 ID，运行时再映射到预设槽位。
+| 乐器 | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| 古筝 | 摇指 | 揉弦 | 刮奏 | 泛音 |
+| 二胡 | 颤弓 | 揉弦 | 弓压 | 滑音 |
+| 竹笛 | 吐音 | 气震音 | 花舌 | 笛型（梆笛到曲笛） |
 
-使用流觞时，先在宿主仓库运行 `make prepare` 解开离线源码。然后在声音引擎仓库运行以下命令。
+[声音引擎](firmware/src/eng_sizhu.c)通过定点运算，把合成波形、噪声和共振结合起来，模拟演奏时的细节。比如二胡换弓时，左手的滑音可以继续。古琴滑音时，音高的变化和手指擦过琴弦的声音取决于同一个滑指动作。
 
-```sh
-# 对照两个宿主已固定的引擎副本
-python3 tools/check.py ../fm1-sizhu/src ../fm1-liushang/upstream/src
+[演奏技法表](registry/play.csv)列出了全部 54 种音色的旋钮功能和试听提示。
 
-# 将共享文件和许可文本导出到新目录，供宿主审查和更新
-python3 tools/export.py build/overlay
-```
+### 构建与测试
 
-从 `16abe5c` 升级时，宿主需要从引擎导入清单中移除 `registry/ctis.csv`，将 CTIS 对照数据单独保存，并在导入新注册表前解除对原 `ctis` 列的依赖。
+安装 Python 3、Make 和 C11 编译器后，运行 `make test`。测试会核对乐器注册表，并在两条轨道上逐个合成全部音色，检查是否出声、两轨输出电平是否一致，以及调节 K1 后电平是否变化。安装 NumPy 后，可运行 `make tables` 在临时目录重建波表，与仓库中的文件比对。
 
-更新时在宿主仓库中记录采用的引擎提交，核对差异并重跑宿主测试。固件构建无需联网。
+### 接入宿主
 
-### 许可与署名
+[最小 C 宿主](tests/render.c)演示如何加载预设、触发音符，并以 44.1 kHz 的采样率每次调用 `ENG_SIZHU.render` 合成 32 帧。宿主负责分配声部、编排音序、混音和音频输出。
 
-自本次修订起，丝竹原创的声音引擎、工具、测试和注册表按 [AGPL-3.0-only](LICENSE) 授权。独立引擎提取自 [fm1-sizhu 的 bccd19e 版本](https://github.com/du-song/fm1-sizhu/commit/bccd19ed2dda517adee1818afbab6907506a03724c6a491e71ef0b1d40ea476e)。此前发布的版本和宿主固件沿用各自的许可。
+保存工程时，使用 [instruments.csv](registry/instruments.csv) 中的永久 ID。运行时，通过 [engine.json](registry/engine.json) 的 `slots` 数组查找预设位置。例如，二胡的永久 ID 是 `33`，当前预设槽位是 `1`（从 0 开始计数）。
 
-- Hügelton Instruments 的 Leo Kuroshita 编写的 [Felucca Engines 接口、DSP 函数及查找表生成器](tests/host/)沿用 [MIT 许可](LICENSES/MIT-Felucca-Engines.txt)。
+运行 `python3 tools/export.py build/overlay`，将源码、注册表、生成工具和许可文本导出到新目录。宿主导入后，运行 `python3 tools/check.py 宿主源码目录` 比对共享文件。
+
+### 许可与致谢
+
+丝竹原创代码和乐器注册表按 [AGPL-3.0-only](LICENSE) 授权。
+
+- Hügelton Instruments 的 Leo Kuroshita 编写的 [Felucca Engines 接口、DSP 函数和查找表生成器](tests/host/)沿用 [MIT 许可](LICENSES/MIT-Felucca-Engines.txt)。
 - LCD 字形来自 Noto Sans SC，遵循 [SIL OFL 1.1](LICENSES/OFL-NotoSansSC.txt)。
+- 调校乐器模型时参考了 [CCMusic CTIS](https://huggingface.co/datasets/ccmusic-database/CTIS) 的声学特征。该数据集单独按 CC BY-NC-ND 4.0 授权。引擎不附带录音或 CTIS 目录。
 
-#### CTIS 参考数据
-
-部分合成参数在人工调校时参考了 [CCMusic CTIS](https://huggingface.co/datasets/ccmusic-database/CTIS) 的声学特征。该数据集单独按 CC BY-NC-ND 4.0 授权。引擎可离线构建，无需录音或[旧版编码与标签对照表](https://github.com/du-song/sizhu-engine/tree/16abe5cdb89dedcf0f558cde934a5fab227c293b/registry)。
-
-全部 250 个丝竹 ID 和键名保持不变。[注册表](registry/instruments.csv)保留了所有可演奏乐器的名称。原先使用 CTIS 名称的 165 个预留条目可直接显示稳定键名，也可按 ID 关联独立目录。
+[demo]: https://sizhu.rollingcode.org/studio/#score=name=THREE&bpm=80&div=1/8&t=2:D5,-,E5,A4,B4,-,-,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0&t=33:0,0,0,0,0,0,0,0,D5,-,E5,A4,B4,-,-,0,0,0,0,0,0,0,0,0&t=97:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,D5,-,E5,A4,B4,-,-,0
+[demo-zh]: https://sizhu.rollingcode.org/zh-hans/studio/#score=name=THREE&bpm=80&div=1/8&t=2:D5,-,E5,A4,B4,-,-,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0&t=33:0,0,0,0,0,0,0,0,D5,-,E5,A4,B4,-,-,0,0,0,0,0,0,0,0,0&t=97:0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,D5,-,E5,A4,B4,-,-,0
