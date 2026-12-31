@@ -20,8 +20,30 @@ static uint64_t render(const sizhu_preset *preset, sizhu_voice *voice)
     return energy;
 }
 
+static void jinghu_release(void)
+{
+    sizhu_preset p;
+    assert(sizhu_load_preset(&p, 42));
+    for (int delay = 0; delay < 8; ++delay) {
+        sizhu_voice v;
+        sizhu_init(&v);
+        sizhu_note_on(&v, &p, 72, 110);
+        for (int i = 0; i < 200; ++i)
+            sizhu_render(&v, &p, (int32_t[SIZHU_BLOCK_FRAMES]){0}, 30000);
+        sizhu_note_on(&v, &p, 72, 110);
+        for (int i = 0; i < delay; ++i)
+            sizhu_render(&v, &p, (int32_t[SIZHU_BLOCK_FRAMES]){0}, 8000);
+        sizhu_note_off(&v);
+        sizhu_render(&v, &p, (int32_t[SIZHU_BLOCK_FRAMES]){0}, 0);
+        int32_t mix[SIZHU_BLOCK_FRAMES] = {0};
+        sizhu_render(&v, &p, mix, 0);
+        for (unsigned i = 0; i < SIZHU_BLOCK_FRAMES; ++i) assert(mix[i] == 0);
+    }
+}
+
 int main(void)
 {
+    jinghu_release();
     sizhu_preset p;
     sizhu_voice a, b;
     assert(sizhu_preset_count() == 54);

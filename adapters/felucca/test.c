@@ -51,6 +51,27 @@ static uint64_t render(unsigned part, unsigned id, int use_k1)
     return energy;
 }
 
+static void jinghu_release(void)
+{
+    track_t *t = &trk[0];
+    render(0, 17, 0);
+    voice_t *v = &t->v[0];
+    v->gate = 1;
+    v->env_out = 24000;
+    vmod_t m = {.pitch16 = 60 * 16, .amp0 = 24000, .amp1 = 8000, .envq15 = 32767};
+    m.inc = pitch_inc(m.pitch16);
+    ENG_SIZHU.note_on(t, v);
+    ENG_SIZHU.render(t, v, (int32_t[CTL]){0}, CTL, &m);
+    v->gate = 0;
+    m.amp0 = m.amp1;
+    m.amp1 = 0;
+    ENG_SIZHU.render(t, v, (int32_t[CTL]){0}, CTL, &m);
+    int32_t mix[CTL] = {0};
+    m.amp0 = 0;
+    ENG_SIZHU.render(t, v, mix, CTL, &m);
+    for (unsigned i = 0; i < CTL; ++i) assert(mix[i] == 0);
+}
+
 int main(void)
 {
     assert(ENG_SIZHU.npresets == NELEM(sz_bodies));
@@ -58,6 +79,7 @@ int main(void)
         state[part] = malloc(ENG_SIZHU.mem);
         if (!state[part]) return EXIT_FAILURE;
     }
+    jinghu_release();
     for (unsigned i = 0; i < ENG_SIZHU.npresets; i++) {
         uint64_t a = render(0, i, 0);
         assert(a == render(1, i, 0));
