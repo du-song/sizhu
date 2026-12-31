@@ -55,6 +55,36 @@ def validate():
               "bad endpoint")
 
 
+def display_rows():
+    """Full names by permanent ID. Variants use their parent’s controls."""
+    controls = {int(r["id"]): tuple(r[f"K{i}"] for i in range(1, 5)) for r in rows("play.csv")}
+    for uid in sorted(slots + list(endpoints)):
+        parent = endpoints[uid][0] if uid in endpoints else uid
+        check(all(controls[parent]), f"empty technique for instrument {uid}")
+        yield uid, names[uid], controls[parent]
+
+
+def display_table():
+    # Fixed-width strings keep the table in ROM without pointer relocations.
+    entries = list(display_rows())
+    terms = sorted({term for _, _, knobs in entries for term in knobs})
+    check(len(terms) <= 256, "too many techniques for a byte index")
+    indices = {term: i for i, term in enumerate(terms)}
+    name_size = max(len(name.encode("utf8")) for _, name, _ in entries) + 1
+    term_size = max(len(term.encode("utf8")) for term in terms) + 1
+    def quote(text):
+        return json.dumps(text, ensure_ascii=False)
+
+    lines = [f"static const char techniques[][{term_size}] = {{"]
+    lines.extend(f"    {quote(term)}," for term in terms)
+    lines.extend(["};", "typedef struct {", "    uint16_t id;", f"    char name[{name_size}];",
+                  "    uint8_t knobs[4];", "} zh_label;", "static const zh_label labels[] = {"])
+    for uid, name, knobs in entries:
+        keys = ", ".join(str(indices[t]) for t in knobs)
+        lines.append(f"    {{{uid}, {quote(name)}, {{{keys}}}}},")
+    return "\n".join(lines + ["};", ""])
+
+
 def generated():
     """One set of sound defaults for the C library and all adapters."""
     presets = rows("presets.csv")
@@ -70,5 +100,6 @@ def generated():
     keys = {int(r["id"]): r["key"].upper() for r in catalog}
     variants = [f"    ENDPOINT({uid},{parent},{value},{json.dumps(keys[uid])})\n"
                 for uid, (parent, value) in endpoints.items()]
-    return {"src/presets.inc": comment + "".join(lines),
+    return {"display/zh_labels.inc": comment + display_table(),
+            "src/presets.inc": comment + "".join(lines),
             "src/endpoints.inc": comment + "".join(variants)}

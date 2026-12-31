@@ -3,16 +3,22 @@
 import argparse
 from pathlib import Path
 
-from check import ROOT, CORE, DATA, TOOLS, check, compare, felucca
+from check import ROOT, CORE, DATA, TOOLS, GLYPHS, check, compare, felucca
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='New directory for the source package')
+    parser.add_argument('--glyphs', action='store_true', help='Include optional Unicode tiles and the OFL notice')
     parser.add_argument('--felucca', action='store_true', help='Export the single-translation-unit adapter')
     args = parser.parse_args()
     check()
     names = CORE + DATA + TOOLS + ('tools/check.py', 'tools/export.py', 'LICENSE',
-                                   'Makefile', 'tests/render.c', 'examples/minimal.c')
+                                   'Makefile', 'tests/render.c', 'tests/zh.c', 'examples/minimal.c',
+                                   'display/README.md')
+    if args.glyphs:
+        if not all((ROOT/name).is_file() for name in GLYPHS):
+            parser.error('Use the full engine checkout to export bitmaps.')
+        names += GLYPHS
     files = {f: (ROOT/f).read_bytes() for f in names}
     if args.felucca:
         files = felucca().package(files)

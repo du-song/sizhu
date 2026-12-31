@@ -14,9 +14,11 @@ ROOT = reg.ROOT
 DATA = tuple('registry/' + f for f in (
     'engine.json', 'play.csv', 'instruments.csv', 'initial-ids.csv', 'presets.csv'))
 TOOLS = tuple('tools/' + f for f in (
-    'gen_sizhu.py', 'gen_tables.py', 'sizhu_registry.py', 'sizhu_index.py', 'family.py'))
+    'gen_sizhu.py', 'gen_tables.py', 'gen_glyphs.py', 'sizhu_registry.py', 'sizhu_index.py', 'family.py'))
 CORE = ('include/sizhu.h', 'include/sizhu_state.h', 'src/sizhu.c', 'src/synthesis.inc',
-        'src/tables.h', 'src/sizhu_waves.h', 'src/presets.inc', 'src/endpoints.inc')
+        'src/tables.h', 'src/sizhu_waves.h', 'src/presets.inc', 'src/endpoints.inc',
+        'include/sizhu_zh.h', 'display/sizhu_zh.c', 'display/zh_labels.inc')
+GLYPHS = ('display/sizhu_glyphs.c', 'display/zh_glyphs.inc', 'LICENSES/OFL-NotoSansSC.txt')
 ADAPTER = ROOT/'adapters/felucca'
 
 
@@ -44,6 +46,9 @@ def check():
         reg.check((ROOT/name).read_text() == text, f'Stale {name}. Run python3 tools/sizhu_index.py')
     reg.check((ROOT/'src/tables.h').read_text() == gen_tables.generate(),
               'Stale oscillator tables. Run python3 tools/gen_tables.py')
+    if (ROOT/'display/zh_glyphs.inc').is_file():
+        for name in GLYPHS:
+            reg.check((ROOT/name).is_file(), f'Missing optional bitmap file: {name}')
     print(f'{len(reg.slots)} models, {len(reg.names)} instrument IDs')
 
 
@@ -57,7 +62,13 @@ def generated(font):
         subprocess.run([sys.executable, work/'tools/gen_sizhu.py'], check=True)
         compare(work, {'src/sizhu_waves.h': (ROOT/'src/sizhu_waves.h').read_bytes()})
         if font:
-            felucca().check_font(work, font, compare)
+            import gen_glyphs
+            if (ROOT/'display/zh_glyphs.inc').is_file():
+                compare(ROOT, {'display/zh_glyphs.inc': gen_glyphs.generate(font).encode('utf8')})
+            elif not ADAPTER.is_dir():
+                raise SystemExit('Use a package exported with --glyphs to check the font.')
+            if ADAPTER.is_dir():
+                felucca().check_font(work, font, compare)
 
 
 if __name__ == '__main__':

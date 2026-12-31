@@ -3,11 +3,10 @@
 https://github.com/google/fonts/tree/main/ofl/notosanssc (see LICENSES).
 Only display strings use these byte codes. The external editor stays ASCII.
 """
-import hashlib,sys
+import sys
 from pathlib import Path
-from PIL import Image,ImageFont,ImageDraw
-from fontTools.ttLib import TTFont
 from fm1_profile import lcd_names as names, lcd_wide_names as wide, LEGACY_SLOTS, LATER
+from gen_glyphs import tiles
 labels=dict(YAO='摇指',LUN='轮指',FAN='泛音',HUA='滑音',ROU='揉弦',SAO='扫弦',CHAN='颤音',TREM='震音',QI='气震音',
  GUA='刮奏',YIN='吟猱',AN='按弦',JIAO='绞弦',MEN='闷音',QIN='琴型',
  GUN='滚奏',TAN='弹挑',LUNY='轮音',ZHU='颤竹',FZ='反竹',ZHI='止音',BO='拨弦',
@@ -17,21 +16,17 @@ reed_labels=dict(BOLI='拨力',KOU='口型',SHEWEI='舌位',ZUNI='阻尼')
 voice_labels=dict(HOUYA='喉压',DIYIN='低音')
 scenes='竹风 细雨 海岸 草原 大漠 山泉 庭院 月夜'.split()
 def main(path):
-    assert hashlib.sha256(path.read_bytes()).hexdigest()=='a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da'
     # Keep the SZ51 sequence (52 slots followed by wide names) byte-for-byte.
     # Append the new names and controls only after that sequence.
     chars=''.join(dict.fromkeys(''.join(names[:LEGACY_SLOTS]+list(labels.values())+scenes+names[LEGACY_SLOTS:52]+
                                         list(wide.values())+names[52:53]+list(reed_labels.values())+
                                         names[53:]+list(voice_labels.values()))))
-    cmap=TTFont(path).getBestCmap()
-    assert all(ord(c) in cmap for c in chars)
-    font=ImageFont.truetype(str(path),56)
-    font.set_variation_by_axes([520])
     # Do not take any of the built-in Latin-1 or ellipsis glyphs.
     codes=[c for c in range(0x86,256) if c not in (0xa9,0xb0,0xb7,0xc4,0xd6,0xdc,0xe4,0xf6,0xfc)]
     codes.extend(range(0x80,0x85))  # leave ellipsis at 0x85 and preserve existing codes
     codes.extend((0xa9,0xc4,0xd6,0xdc,0xe4,0xf6,0xb0))  # unused Latin-1 slots freed in gen_aa_font.py
     assert len(chars)<=len(codes)
+    bitmaps = list(tiles(path, chars))
     def enc(word):
         return '"'+''.join('\\x%02x'%codes[chars.index(c)] for c in word)+'"'
     dest=Path(__file__).resolve().parent
@@ -56,16 +51,8 @@ def main(path):
         print('static const uint8_t sz_glyph_id[128] = {',file=f)
         for i,c in enumerate(chars):print(f'    [{codes[i]-128}]={i+1}, /* {c} */',file=f)
         print('};\nstatic const uint8_t sz_ink[][49] = {',file=f)
-        for c in chars:
-            im=Image.new('L',(56,56))
-            ImageDraw.Draw(im).text((28,28),c,font=font,anchor='mm',fill=255)
-            # Center each ink box in the 14-pixel tile.
-            x,y,w,h=im.getbbox()
-            box=im.crop((x,y,w,h))
-            tile=Image.new('L',(56,56))
-            tile.paste(box,((56-box.width)//2,(56-box.height)//2))
-            data=[min(3,round((v/255)**.84*3)) for v in tile.resize((14,14),Image.Resampling.LANCZOS).tobytes()]
-            print('    {'+','.join(str(a*64+b*16+c1*4+d) for a,b,c1,d in zip(*(data[i::4] for i in range(4))))+'}, /* '+c+' */',file=f)
+        for c, data in zip(chars, bitmaps):
+            print('    {'+','.join(map(str, data))+'}, /* '+c+' */',file=f)
         print('};',file=f)
     print(len(chars),'glyphs')
 if __name__=='__main__':main(Path(sys.argv[1]))

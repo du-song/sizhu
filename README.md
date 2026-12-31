@@ -75,6 +75,10 @@ The [playing guide](registry/play.csv) lists the four technique controls for eac
 
 [SiZhu Firmware](https://github.com/du-song/fm1-sizhu) and [LiuShang](https://github.com/du-song/liushang) both use this engine.
 
+## Optional Chinese labels
+
+The default library contains only audio code and its data. Hosts can link [UTF-8 names and K1–K4 labels](display/README.md) with `make zh`. For a display without Chinese fonts, `make glyphs` builds a separate set of 14×14 tiles. Use `python3 tools/export.py --glyphs build/display` to include the tiles and OFL notice in a source package.
+
 ## Build and test
 
 `make` builds `build/libsizhu.a` and `build/minimal`. With Python 3 installed, `make test-core` checks the registry and exercises all 54 instrument sounds, technique controls, variants, mixing and release. `make test` also runs the [Felucca adapter](adapters/felucca/) tests. With NumPy, `make tables` regenerates the wavetables in a temporary directory and compares them with the checked-in files.
@@ -143,6 +147,10 @@ ffmpeg -f s16le -ar 44100 -ac 1 -i erhu.s16le erhu.wav
 [演奏技法表](registry/play.csv)列出了全部 54 种音色的技法参数和试听提示。
 
 [丝竹固件](https://github.com/du-song/fm1-sizhu)和[流觞](https://github.com/du-song/liushang)都使用这套引擎。
+
+### 可选中文速查表
+
+默认音频库不编入中文速查表或字形。宿主可用 `make zh` 单独构建[中文名称和 K1–K4 技法表](display/README.md)，按永久乐器 ID 查询。没有中文字库的设备还可用 `make glyphs` 构建独立的 14×14 点阵。运行 `python3 tools/export.py --glyphs build/display` 导出含点阵和 OFL 许可的源码包。
 
 ### 构建与测试
 
