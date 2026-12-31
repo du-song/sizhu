@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 """Broad register anchors, H1-H10. Synthetic, relative to the loudest band.
 Render at two-semitone intervals for continuous runtime interpolation."""
 import math

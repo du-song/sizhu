@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 """Regenerate preset and ID tables after intentional registry edits."""
 from sizhu_registry import ROOT, generated, validate
 

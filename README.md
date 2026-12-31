@@ -83,7 +83,7 @@ Use `python3 tools/export.py build/standalone` for a standalone source package. 
 
 ## License and credits
 
-SiZhu’s original code and registry are licensed under [AGPL-3.0-only](LICENSE).
+SiZhu’s original code and instrument registry are licensed under the [Mozilla Public License 2.0 (MPL-2.0)](LICENSE).
 
 - The [Felucca Engines interface, DSP helpers and table generator](adapters/felucca/host/) by Leo Kuroshita of Hügelton Instruments are [MIT-licensed](LICENSES/MIT-Felucca-Engines.txt).
 - The LCD glyphs come from Noto Sans SC under the [SIL Open Font License 1.1](LICENSES/OFL-NotoSansSC.txt).
@@ -152,7 +152,7 @@ ffmpeg -f s16le -ar 44100 -ac 1 -i erhu.s16le erhu.wav
 
 ### 许可与致谢
 
-丝竹原创代码和乐器注册表按 [AGPL-3.0-only](LICENSE) 授权。
+丝竹原创代码和乐器注册表按 [Mozilla 公共许可证 2.0（MPL-2.0）](LICENSE) 授权。
 
 - Hügelton Instruments 的 Leo Kuroshita 编写的 [Felucca Engines 接口、DSP 函数和查找表生成器](adapters/felucca/host/)沿用 [MIT 许可](LICENSES/MIT-Felucca-Engines.txt)。
 - LCD 字形来自 Noto Sans SC，遵循 [SIL OFL 1.1](LICENSES/OFL-NotoSansSC.txt)。

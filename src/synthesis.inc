@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MPL-2.0
  * SiZhu. Five registers of synthetic harmonic spectra, interpolated between
  * soft and bright excitation. Separate inharmonic modes for struck bodies.
  * Phase Q32, signal Q15, exponential envelopes updated at the block rate.

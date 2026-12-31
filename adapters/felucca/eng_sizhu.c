@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MPL-2.0
  * Include in the host translation unit after its DSP and track definitions.
  * Use the host's tables, amplitude ramp and voice layout directly. */
 #include "../../include/sizhu_state.h"

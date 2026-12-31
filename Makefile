@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 PYTHON ?= python3
 CFLAGS ?= -O2
 C11 = -std=c11 $(CFLAGS) -Wall -UNDEBUG

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 """Emit a firmware overlay for hosts that include eng_sizhu.c directly."""
 from pathlib import Path
 import shutil
@@ -34,7 +34,7 @@ def package(sources):
     ofl = 'LICENSES/OFL-NotoSansSC.txt'
     result = files()
     result[ofl] = (ROOT/ofl).read_bytes()
-    result['LICENSES/AGPL-3.0-only.txt'] = sources['LICENSE']
+    result['LICENSES/MPL-2.0.txt'] = sources['LICENSE']
     result['sizhu-engine/'+ofl] = result[ofl]
     result.update({'sizhu-engine/'+f: data for f, data in sources.items()})
     result.update({'sizhu-engine/adapters/felucca/'+f: (HERE/f).read_bytes() for f in adapter})

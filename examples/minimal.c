@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MPL-2.0
  * A single erhu note. Write signed 16-bit mono PCM to stdout. */
 #include <stdio.h>
 #ifdef _WIN32

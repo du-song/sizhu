@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MPL-2.0
 // Minimal host for the MIT Felucca Engines interface.
 #include <assert.h>
 #include <stdint.h>

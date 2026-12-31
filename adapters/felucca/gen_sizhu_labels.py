@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 """Generate the SiZhu LCD subset. Run with NotoSansSC[wght].ttf from
 https://github.com/google/fonts/tree/main/ofl/notosanssc (see LICENSES).
 Only display strings use these byte codes. The external editor stays ASCII.

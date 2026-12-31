@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MPL-2.0
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
