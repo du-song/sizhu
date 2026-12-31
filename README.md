@@ -1,10 +1,10 @@
 # SiZhu Engine · 丝竹声音引擎
 
-SiZhu is a real-time synthesis engine for Chinese instruments, designed for low-power processors. Its 54 sounds range from plucked strings and bamboo flutes to gongs and overtone singing.
+SiZhu is a real-time synthesis engine for Chinese instruments, designed for low-power processors. Its 54 instrument sounds include guzheng, dizi, a percussion kit and Khoomei throat singing.
 
 The engine is written in C and uses fixed-point arithmetic. It needs no floating-point unit or sample library. The [M-VAVE FM-1 firmware](https://github.com/du-song/fm1-sizhu) and SiZhu Studio in the browser are two examples of hosts that use it.
 
-**[Hear one phrase on three instruments][demo]** · [Explore all 54 sounds](https://sizhu.org/instruments/) · [简体中文](#简体中文)
+**[Hear one phrase on three instruments][demo]** · [Explore all 54 instrument sounds](https://sizhu.org/instruments/) · [简体中文](#简体中文)
 
 Press **Play** in Studio to hear the guzheng, erhu and dizi in turn. Select the erhu track, choose **Track defaults** in the technique controls, and raise **K3 (bow pressure)**. Play the phrase again and listen to how the bow grips the string. You can try this without an FM-1.
 
@@ -20,7 +20,7 @@ Each instrument has four technique controls (K1–K4). On guzheng, set K1 to abo
 
 The [engine](src/synthesis.inc) combines synthesized waveforms, noise and resonances to model how an instrument responds to the player. On erhu, the bow can change direction while the left hand continues a slide. On guqin, the same finger movement shapes both the pitch and the scrape against the string.
 
-See the [playing guide](registry/play.csv) for all 54 presets, their four controls and what to listen for.
+The [playing guide](registry/play.csv) lists the four technique controls for each of the 54 instrument sounds and explains what to listen for.
 
 ## Use the C API
 
@@ -54,11 +54,13 @@ void start_erhu(void)
 - Clear the mix buffer once per **32 frames** and call `sizhu_render` for each active voice. Each call adds to the buffer and ramps to the requested level (0–32767). Clip or convert the result after mixing. Each block gives the host about 0.73 ms to finish all voices.
 - Call `sizhu_note_off` to release the gate. Continue rendering as you lower the level, ending with a block at zero. The host chooses the envelope and handles audio output.
 
+An instrument ID selects a sound. A `sizhu_preset` holds the instrument ID and its settings. In the example above, `sizhu_load_preset` loads the [factory settings](registry/presets.csv) for erhu, then the host changes the bow pressure.
+
 Enumerate the bank with `sizhu_preset_count` and `sizhu_preset_id`. Save the [permanent instrument ID](registry/instruments.csv) in projects. The [bank order](registry/engine.json) can change. For example, erhu has ID 33 and currently occupies slot 1.
 
 ## Build and test
 
-`make` builds `build/libsizhu.a` and `build/minimal`. With Python 3 installed, `make test-core` checks the registry and exercises all 54 instruments, technique controls, variants, mixing and release. `make test` also runs the [Felucca adapter](adapters/felucca/) tests. With NumPy, `make tables` regenerates the wavetables in a temporary directory and compares them with the checked-in files.
+`make` builds `build/libsizhu.a` and `build/minimal`. With Python 3 installed, `make test-core` checks the registry and exercises all 54 instrument sounds, technique controls, variants, mixing and release. `make test` also runs the [Felucca adapter](adapters/felucca/) tests. With NumPy, `make tables` regenerates the wavetables in a temporary directory and compares them with the checked-in files.
 
 Use `python3 tools/export.py build/standalone` for a standalone source package. For FM-1 firmware, use `python3 tools/export.py --felucca build/fm1`. The adapter handles track storage, effects settings, preset mapping and display labels.
 
@@ -72,7 +74,7 @@ SiZhu’s original code and registry are licensed under [AGPL-3.0-only](LICENSE)
 
 ## 简体中文
 
-丝竹是一款面向低功耗处理器的中国民族乐器实时合成引擎，能合成古筝、竹笛、锣、呼麦等 54 种音色。
+丝竹是一款面向低功耗处理器的中国民族乐器实时合成引擎，能合成古筝、竹笛、打击乐组、呼麦等 54 种音色。
 
 引擎用 C 语言编写，采用定点运算，无需硬件浮点单元或采样库。[M-VAVE FM-1 丝竹固件](https://github.com/du-song/fm1-sizhu)和浏览器里的丝竹编曲室都使用这套引擎。
 
@@ -109,7 +111,9 @@ cc -std=c11 -O2 -Iinclude src/sizhu.c examples/minimal.c -o minimal
 - 每 **32 帧**清空一次混音缓冲区，对每个发声单元调用 `sizhu_render`。引擎将音量平滑过渡到指定电平（0–32767），并将声音累加到缓冲区。全部声部混合后再限幅或转换格式。每块的总处理时间约为 0.73 毫秒。
 - 调用 `sizhu_note_off` 松键后，继续合成并逐步降低电平，最后以零电平合成一块。宿主负责音量包络和音频输出。
 
-用 `sizhu_preset_count` 和 `sizhu_preset_id` 遍历音色库。保存工程时使用[乐器永久 ID](registry/instruments.csv)。[预设顺序](registry/engine.json)可能变化，例如二胡的永久 ID 是 33，当前槽位是 1。
+乐器 ID 决定使用哪种音色。预设（`sizhu_preset`）保存乐器 ID 和参数值。上例先用 `sizhu_load_preset` 载入二胡的[出厂参数](registry/presets.csv)，再调整弓压。
+
+用 `sizhu_preset_count` 和 `sizhu_preset_id` 遍历音色库。保存工程时使用[乐器永久 ID](registry/instruments.csv)。[音色顺序](registry/engine.json)可能变化，例如二胡的永久 ID 是 33，当前槽位是 1。
 
 ### 构建与测试
 
