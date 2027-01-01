@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Song Du
 ADAPTER = adapters/felucca
 .PHONY: test-adapter
 test: test-adapter
 
-test-adapter: build/adapter
+test-adapter: $(OUT)/adapter
 	$(PYTHON) tools/check.py --felucca
-	./build/adapter
+	./$(OUT)/adapter
 
-build/fe_tables.h: $(ADAPTER)/host/gen_engine_tables.py | build
+$(OUT)/fe_tables.h: $(ADAPTER)/host/gen_engine_tables.py | $(OUT)
 	$(PYTHON) $< $@
 
-build/adapter: $(ADAPTER)/test.c $(ADAPTER)/host/dsp.c $(ADAPTER)/host/felucca_engine.h \
-               $(ADAPTER)/eng_sizhu.c $(ADAPTER)/sizhu_labels.h build/fe_tables.h $(CORE)
-	$(CC) $(C11) -Wno-unused-function -Ibuild $< -o $@
+$(OUT)/adapter: $(ADAPTER)/test.c $(ADAPTER)/host/dsp.c $(ADAPTER)/host/felucca_engine.h \
+               $(ADAPTER)/eng_sizhu.c $(ADAPTER)/sizhu_labels.h $(ADAPTER)/sizhu_index.h $(OUT)/fe_tables.h $(CORE)
+	$(CC) $(C11) -Wno-unused-function -I$(OUT) $< -o $@

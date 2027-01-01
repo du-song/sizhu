@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Song Du
 """Export a standalone source package or an overlay for a Felucca host."""
 import argparse
 from pathlib import Path

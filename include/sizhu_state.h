@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MPL-2.0 */
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du */
 #ifndef SIZHU_STATE_H
 #define SIZHU_STATE_H
 #include <stdint.h>

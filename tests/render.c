@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+// Copyright (C) 2026 Song Du
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,6 +21,7 @@ static uint64_t render(const sizhu_preset *preset, sizhu_voice *voice)
     return energy;
 }
 
+#ifndef SIZHU_BANK_CORE
 static void jinghu_release(void)
 {
     sizhu_preset p;
@@ -40,14 +42,20 @@ static void jinghu_release(void)
         for (unsigned i = 0; i < SIZHU_BLOCK_FRAMES; ++i) assert(mix[i] == 0);
     }
 }
+#endif
 
 int main(void)
 {
+#ifdef SIZHU_BANK_CORE
+    const unsigned count = 24;
+#else
+    const unsigned count = 54;
     jinghu_release();
+#endif
     sizhu_preset p;
     sizhu_voice a, b;
-    assert(sizhu_preset_count() == 54);
-    assert(!sizhu_preset_id(54));
+    assert(sizhu_preset_count() == count);
+    assert(!sizhu_preset_id(count));
     assert(!sizhu_load_preset(&p, 0));
     assert(!sizhu_load_preset(&p, 4));  // Reserved.
     assert(!sizhu_load_preset(&p, UINT16_MAX));
@@ -67,6 +75,11 @@ int main(void)
         assert(p.id == variants[i][0] && p.params[SIZHU_MODEL] == base.params[SIZHU_MODEL]);
         assert(strcmp(p.name, base.name) != 0);
         assert(p.params[SIZHU_K4] == variants[i][2]);
+        /* A named endpoint is the same sound as turning the fourth knob. */
+        base.params[SIZHU_K4] = variants[i][2];
+        assert(memcmp(p.params, base.params, sizeof p.params) == 0);
+        assert(p.attack == base.attack && p.release == base.release);
+        assert(render(&p, &a) == render(&base, &b));
     }
 
     // An existing mix must survive rendering and a zero-gain voice must add silence.

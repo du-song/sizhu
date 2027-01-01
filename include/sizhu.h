@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MPL-2.0 */
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du */
 #ifndef SIZHU_H
 #define SIZHU_H
 
@@ -28,10 +29,12 @@ typedef struct {
     int32_t pitch16;               /* MIDI pitch in sixteenths of a semitone. */
 } sizhu_voice;
 
-/* Enumerate playable slots. ID 0 indicates an out-of-range slot. */
+/* Enumerate zero-based bank slots. Variants share a slot with their base
+ * sound and are not counted separately. An out-of-range slot returns ID 0. */
 unsigned sizhu_preset_count(void);
 uint16_t sizhu_preset_id(unsigned slot);
-/* Returns 1 on success or 0 for an unknown or reserved ID. */
+/* Load a base sound or a named K4 variant by permanent ID. Returns 1 on
+ * success or 0 for an unknown or reserved ID. */
 int sizhu_load_preset(sizhu_preset *preset, uint16_t id);
 
 /* Initialize once before first use. No allocator or shared mutable state. */

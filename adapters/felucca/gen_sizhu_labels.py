@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Song Du
 """Generate the SiZhu LCD subset. Run with NotoSansSC[wght].ttf from
 https://github.com/google/fonts/tree/main/ofl/notosanssc (see LICENSES).
 Only display strings use these byte codes. The external editor stays ASCII.
@@ -7,6 +8,19 @@ import sys
 from pathlib import Path
 from fm1_profile import lcd_names as names, lcd_wide_names as wide, LEGACY_SLOTS, LATER
 from gen_glyphs import tiles
+from sizhu_registry import bank_rows, core_models
+
+# Short ASCII instrument names for the MIDI editor, in DSP model order.
+editor_names = """
+ZHENG ERHU ZHUDI KIT QIN PIPA RUAN LIUQ
+SANX YUEQ KONGH YANGQ BZHNG BQING GAOHU ZHU
+BANHU JINGH XIAO DONGDI XUN PAIX SHENG SUONA
+GUAN HULU BAWU DAGU BANGU MUYU LUO BO
+DUXIAN BRAWAP BILI BSHENG PENGLING BANGZI PAIGU MATOU
+ZHUI LUSH TANG XLUO SHOUGU YUNLUO DAHU RAWAP
+YEHU ERXIAN XBO ASHENG KOUX KHOO
+""".split()
+
 labels=dict(YAO='摇指',LUN='轮指',FAN='泛音',HUA='滑音',ROU='揉弦',SAO='扫弦',CHAN='颤音',TREM='震音',QI='气震音',
  GUA='刮奏',YIN='吟猱',AN='按弦',JIAO='绞弦',MEN='闷音',QIN='琴型',
  GUN='滚奏',TAN='弹挑',LUNY='轮音',ZHU='颤竹',FZ='反竹',ZHI='止音',BO='拨弦',
@@ -26,7 +40,7 @@ def main(path):
     codes.extend(range(0x80,0x85))  # leave ellipsis at 0x85 and preserve existing codes
     codes.extend((0xa9,0xc4,0xd6,0xdc,0xe4,0xf6,0xb0))  # unused Latin-1 slots freed in gen_aa_font.py
     assert len(chars)<=len(codes)
-    bitmaps = list(tiles(path, chars))
+    assert len(names) == len(editor_names)
     def enc(word):
         return '"'+''.join('\\x%02x'%codes[chars.index(c)] for c in word)+'"'
     dest=Path(__file__).resolve().parent
@@ -35,10 +49,18 @@ def main(path):
         print(hdr,file=f)
         for k,v in (labels | reed_labels | voice_labels).items():print('#define SZ_TX_'+k,enc(v),'/*',v,'*/',file=f)
         print('static const char *const sz_zh[] = {',file=f)
-        for name in names[:LEGACY_SLOTS]:print('    '+enc(name)+', /* '+name+' */',file=f)
-        print(LATER.strip(),file=f)
-        for name in names[LEGACY_SLOTS:]:print('    '+enc(name)+', /* '+name+' */',file=f)
+        for start, stop in [(0, LEGACY_SLOTS), (LEGACY_SLOTS, len(names))]:
+            if start:
+                print(LATER.strip(), file=f)
+            for line in bank_rows((i in core_models, f'    {enc(names[i])}, /* {names[i]} */')
+                                  for i in range(start, stop)):
+                print(line, file=f)
         print('#endif\n};',file=f)
+        print('#if !defined(SIZHU_SZ40) && !defined(SIZHU_SZ41)', file=f)
+        print('static const char *const sz_names[] = {', file=f)
+        for line in bank_rows((i in core_models, f'    "{name}",') for i, name in enumerate(editor_names)):
+            print(line, file=f)
+        print('};\n#endif', file=f)
         print('/* Full names, for the rows that have the room. */',file=f)
         print('static const struct { uint8_t slot; const char *name; } sz_wide[] = {',file=f)
         for slot,name in sorted(wide.items()):print('    {%d, %s}, /* %s */'%(slot,enc(name),name),file=f)
@@ -46,6 +68,9 @@ def main(path):
         print('static const char *const sz_scene_zh[] = {',file=f)
         for name in scenes:print('    '+enc(name)+', /* '+name+' */',file=f)
         print('};',file=f)
+    if path is None:
+        return
+    bitmaps = list(tiles(path, chars))
     with (dest/'sizhu_glyphs.h').open('w') as f:
         print(hdr,file=f)
         print('static const uint8_t sz_glyph_id[128] = {',file=f)
@@ -55,4 +80,5 @@ def main(path):
             print('    {'+','.join(map(str, data))+'}, /* '+c+' */',file=f)
         print('};',file=f)
     print(len(chars),'glyphs')
-if __name__=='__main__':main(Path(sys.argv[1]))
+if __name__=='__main__':
+    main(None if sys.argv[1:] == ['--labels-only'] else Path(sys.argv[1]))

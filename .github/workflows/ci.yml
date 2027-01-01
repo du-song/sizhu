@@ -30,7 +30,20 @@ jobs:
       - name: Build the library and example
         run: make all
       - name: Test the engine and adapter
-        run: make test
+        run: |
+          make test
+          make BANK=core test
+          make test-banks
+      - name: Verify the source packages
+        run: |
+          python3 tools/export.py build/standalone
+          make -C build/standalone test
+          make -C build/standalone BANK=core test
+          python3 tools/export.py --glyphs build/display
+          make -C build/display test
+          make -C build/display BANK=core test
+          python3 tools/export.py --felucca build/fm1
+          python3 tools/check.py --felucca build/fm1
       - name: Verify generated wavetables
         if: matrix.cc == 'gcc'
         run: |

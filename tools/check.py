@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Song Du
 """Validate the registry, generated tables and optional host copies."""
 import argparse
 from pathlib import Path
@@ -49,7 +50,7 @@ def check():
     if (ROOT/'display/zh_glyphs.inc').is_file():
         for name in GLYPHS:
             reg.check((ROOT/name).is_file(), f'Missing optional bitmap file: {name}')
-    print(f'{len(reg.slots)} models, {len(reg.names)} instrument IDs')
+    print(f'Full: {len(reg.slots)} models, Core: {len(reg.core)} models, {len(reg.names)} registered IDs')
 
 
 def generated(font):

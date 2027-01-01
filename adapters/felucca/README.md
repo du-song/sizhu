@@ -16,6 +16,8 @@ python3 tools/check.py --felucca build/fm1
 
 The export puts five files under `firmware/src/`. Include that copy of `eng_sizhu.c` in the host's engine translation unit after its DSP, voice and track definitions. It embeds the shared renderer, state definition and preset rows. The separate `sizhu-engine/` directory contains their sources and generators. Keep the license files with the export.
 
+The same export supports both banks. Run `make BANK=core test-adapter` in the checkout to test the 24-sound adapter. Define `SIZHU_BANK_CORE` when compiling a host that supports compact slots. Resolve permanent IDs against the selected `sz_ids` table and use `ENG_SIZHU.npresets` for the menu size. Hosts that index artwork, projects or arrangements by Full slots need to map those indices before switching banks.
+
 The check compares the five firmware files byte for byte. Hosts with a pinned source manifest also need their import paths and pin updated when adopting this layout.
 
 ## FM-1 display and project IDs

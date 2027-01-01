@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du
  * SiZhu. Five registers of synthetic harmonic spectra, interpolated between
  * soft and bright excitation. Separate inharmonic modes for struck bodies.
  * Phase Q32, signal Q15, exponential envelopes updated at the block rate.
@@ -18,7 +19,7 @@ _Static_assert(SIZHU_BLOCK_FRAMES == (1 << SZ_BLOCK_SHIFT), "block timing");
 static inline int sz_abs(int x) { return x < 0 ? -x : x; }
 
 enum { SZ_PICK, SZ_BOW, SZ_AIR, SZ_REED, SZ_HIT, SZ_KIT };
-/* Presets and models share the same slot order. */
+/* DSP model numbers stay fixed, including the percussion kit dependencies. */
 enum { SZ_DUXIAN=32, SZ_RAWAP, SZ_BILI, SZ_BASS_SHENG, SZ_PENGLING, SZ_BANGZI,
        SZ_PAIGU, SZ_MATOU, SZ_ZHUI, SZ_LUSHENG, SZ_TANGGU, SZ_XIAOLUO, SZ_SHOUGU,
        SZ_YUNLUO, SZ_DAHU, SZ_MINRAWAP, SZ_YEHU, SZ_ERXIAN, SZ_XIAOBO, SZ_ZHONGSHENG, SZ_KOUXIAN, SZ_KHOOMEI };
@@ -59,12 +60,23 @@ static const sz_body sz_bodies[] = {
 };
 _Static_assert(SZ_COUNT(sz_index)==SZ_COUNT(sz_bodies)+3,"cycle map");
 
+/* Translate a compact preset slot exactly once at the DSP boundary. */
+#ifdef SIZHU_BANK_CORE
+enum { SZ_BANK_COUNT = SZ_COUNT(sz_core_models) };
+static inline unsigned sz_model(unsigned slot) { return sz_core_models[slot % SZ_BANK_COUNT]; }
+#else
+enum { SZ_BANK_COUNT = SZ_COUNT(sz_bodies) };
+static inline unsigned sz_model(unsigned slot) { return slot % SZ_BANK_COUNT; }
+#endif
+static inline int sz_jinghu(unsigned id) { return SZ_HAS_JINGHU && id==17; }
+static inline int sz_yueqin(unsigned id) { return SZ_HAS_YUEQIN && id==9; }
+
 static void sz_core_start(sizhu_state *s, int model, const sz_note *v)
 {
     /* The Jinghu string is still moving on a same-key bow change.
      * Keep its phase and filter history. A fresh contact impulse
      * articulates the stroke without holding a single sample. */
-    if (v->env_out && !s->fade && s->id==17 && model==17 && s->strike==v->note) {
+    if (v->env_out && !s->fade && sz_jinghu(s->id) && sz_jinghu(sz_model(model)) && s->strike==v->note) {
         int prior=s->phase[3] ? (int)s->phase[2] : v->env_out;
         s->phase[1]=s->phase[2]=prior;
         s->phase[3]=8;
@@ -166,7 +178,7 @@ static SZ_NOINLINE int sz_gesture_pitch(const sizhu_state *s,
         /* Pluck, then move the stopped string, with a short finger scrape. */
         bend+=sz_curve(s->age>2304?s->age-2304:0,sz_qin_time(s,pos),(1802*qin_slide)>>7,qin_slide<64 ? ((qin_slide-64)*3)>>2 : 0);
     }
-    if ((sz_bodies[id].kind==SZ_BOW && id!=SZ_MATOU) || id==8 || id==9 || id==18 || id==19 || id==20 || id==23 || id==24 || id==33 || id==34 || id==SZ_MINRAWAP) bend+=sz_slide(s->age,2880+pos*54,(2628*depth)>>7);
+    if ((sz_bodies[id].kind==SZ_BOW && id!=SZ_MATOU) || id==8 || sz_yueqin(id) || id==18 || id==19 || id==20 || id==23 || id==24 || id==33 || id==34 || id==SZ_MINRAWAP) bend+=sz_slide(s->age,2880+pos*54,(2628*depth)>>7);
     if (id==25 && depth) {
         /* A finger trill opens the next hole. Brief transitions avoid clicks. */
         int open=sz_clamp((-lfo+2400)>>4,0,256);
@@ -1216,7 +1228,7 @@ static inline int sz_reed_zone(int offset)
 static SZ_NOINLINE void sz_wind(sizhu_state *s,const sz_note *v,int32_t *out,
         uint32_t n,const sz_mod *m,const int16_t *p,int tone)
 {
-    int di=s->id==2, sh=s->id==22, reed=!di && !sh;
+    int di=s->id==2, sh=s->id==22, reed=SZ_HAS_BAWU && !di && !sh;
     int pos=p[1], ring=p[3], tongue=p[4], vibrato=p[5], tool=p[6], depth=s->technique;
     int vel=v->vel;
     int contact=256;
@@ -1585,19 +1597,19 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     if (!s->age) {
         s->level[3]=0;
         if (hammer) s->level[4]=-24;
-        if (id==9) s->level[4]=0;
+        if (sz_yueqin(id)) s->level[4]=0;
     }
     if (roll && v->gate) {
         unsigned period=8890u-51u*roll;
         /* The two sticks trade a little time within each pair. */
         if (hammer) period=(period*(256+s->level[4]))>>8;
-        if (id==9) period+=s->level[4];
+        if (sz_yueqin(id)) period+=s->level[4];
         if (s->clock>=period) {
             s->clock=0;
             s->burst=29300;
             s->bright=pick?31200:20700;
             s->level[0]=27500+(s->rng>>20);
-            if (id==9) {
+            if (sz_yueqin(id)) {
                 /* Alternate the returning pick with the firmer downstroke. */
                 int back=s->level[4]<=0;
                 int shift=36+(int)((s->rng>>13)&63);
@@ -1657,9 +1669,9 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
             motion-=open>>2;
         }
     }
-    if (bow || id==9 || id==18 || id==23)
+    if (bow || sz_yueqin(id) || id==18 || id==23)
         bend+=sz_slide(s->age,2880+pos*54,(2628*depth)>>7);
-    if (id==17) {
+    if (sz_jinghu(id)) {
         /* The short string follows small variations in bow force
          * before the player's delayed vibrato takes over. */
         int draw=sz_clamp(s->drift,-5400,5400)>>3;
@@ -1682,7 +1694,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     /* Follow the sounding pitch through a slide. At high breath
      * depth the balance of upper modes shifts with pressure too. */
     int index=m->pitch16;
-    if (id==17) index+=sz_clamp(bend>>6,-42,42);
+    if (sz_jinghu(id)) index+=sz_clamp(bend>>6,-42,42);
     if (id==23) {
         int pressure=sz_clamp(delayed-84,0,43);
         index+=((bend*18)>>10)+((motion*vib)>>10);
@@ -1697,7 +1709,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     if (hammer) color+=tool/3;
     /* Yueqin: use pick depth to separate a light brush from a
      * hard attack. Let the high partials fade before the string. */
-    if (id==9) {
+    if (sz_yueqin(id)) {
         color+=(tool-77)*3;
         /* A light touch should soften H4 and H5 in the top octave too. */
         int gentle=sz_clamp(80-tool,0,24);
@@ -1708,8 +1720,8 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
      * first. In bowed and blown notes it grows as excitation stabilizes. */
     int edge=pick?shine+burst-78:motion/2-shine-burst/2-flutter/2;
     /* Keep the bridge audible after the initial pick transient. */
-    if (id==9) edge=(edge*5)>>3;
-    if (id==17) {
+    if (sz_yueqin(id)) edge=(edge*5)>>3;
+    if (sz_jinghu(id)) {
         if (!s->age) s->level[5]=edge*256;
         s->level[5]+=(edge*256-s->level[5])>>3;
         edge=s->level[5]>>8;
@@ -1753,7 +1765,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     /* Changing contact pressure transfers energy between the fundamental
      * and the upper modes on the short string. Excite the bridge at attack. */
     int bowDrive=0;
-    if (id==17) {
+    if (sz_jinghu(id)) {
         bowDrive=sz_clamp((motion>>1)+(s->level[6]>>6)+((tool-70)>>1)+(burst>>1),-74,86);
         /* Bow force changes more slowly than the excitation itself. */
         if (!s->age) s->level[7]=bowDrive*256;
@@ -1764,7 +1776,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     int amp[10], freq=inc>>16;
     for (int j=0;j<10;j++) {
         int h=a[zone][j]*32+(a[zone+1][j]-a[zone][j])*frac;
-        if (id==17) {
+        if (sz_jinghu(id)) {
             int response=j<2 ? -(bowDrive>>1) : j<6 ? bowDrive : (bowDrive*3)>>1;
             h=(h*(256+response))>>8;
         }
@@ -1791,7 +1803,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     }
     if (fan) amp[1]+=((104-amp[1])*fan*sz_clamp((32000-freq*2)>>4,0,256))>>15;
     int catchUp=0;
-    if (id==17) catchUp=sz_jinghu_contact(s,index,tool,v->vel,amp);
+    if (sz_jinghu(id)) catchUp=sz_jinghu_contact(s,index,tool,v->vel,amp);
     int gain=pick?s->level[0]:sz_clamp(21300+ring*63+motion*43-flutter*90,4000,32767);
     /* The fast string motion couples to the bridge first. A weaker,
      * slowly decaying component keeps ringing between hammer strokes. */
@@ -1799,7 +1811,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     gain=(gain*contact)>>8;
     /* Retain mix levels of existing projects. Apply headroom limits
      * after the dynamic envelope so light strokes preserve their shape. */
-    int trim=pick?(hammer?18:id==10?30:50):id==23?48:id==14 || id==17?68:95;
+    int trim=pick?(hammer?18:id==10?30:50):id==23?48:id==14 || sz_jinghu(id)?68:95;
     gain+=(gain*trim)>>8;
     int band=b->band+(pos>>3);
     int noise=pick?((b->edge+((hammer)?tool:0))*burst)>>2:
@@ -1809,7 +1821,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
         /* Air precedes the pitch. The remaining hiss follows pressure. */
         noise=tool*9+((tool*motion)>>5)+((tool*(256-speak))>>4)+burst*2;
     }
-    if (id==17) {
+    if (sz_jinghu(id)) {
         /* Jinghu: bow hair drives a higher, broader band on the small
          * skin. Keep the rasp coupled to the string and to bow pressure. */
         int high=sz_clamp((m->pitch16-67*16)>>1,0,128);
@@ -1822,7 +1834,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
         noise+=((tool*sz_clamp(81*16-m->pitch16,0,12*16))>>5);
         noise=(noise*sz_clamp(105+tool*2,120,342))>>8;
     }
-    if (id==17) {
+    if (sz_jinghu(id)) {
         band+=sz_clamp((catchUp>>2)+(s->level[3]>>8),-15,38);
         /* A change of grip briefly adds friction before the next oscillation settles. */
         int slide=sz_clamp(index-(s->level[0]>>8),-48,48);
@@ -1838,7 +1850,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
         gain=sz_clamp(gain+((gain*sz_clamp((int)(s->burst>>7),0,210)*44)>>16),0,32767);
     }
     if (hammer) noise+=((tool*shine)>>4);
-    if (id==9) {
+    if (sz_yueqin(id)) {
         /* Contact excites a short, higher band with a firm pick. */
         band+=tool>>1;
         noise+=((tool+32)*burst)>>1;
@@ -1852,7 +1864,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
         noise+=(noise*sz_clamp(77*16-index,0,160))>>7;
     /* The bowed carrier can reach 66621 after amplitude modulation.
      * Bound the combined grain product to signed 32-bit headroom. */
-    if (id==17) {
+    if (sz_jinghu(id)) {
         /* Limit the initial friction peak, leave sustained bow pressure
          * and the pitched modes intact. */
         int onset=sz_clamp((s->burst>>7)+(catchUp>>1),0,256);
@@ -1864,7 +1876,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     int cut=sz_clamp(113+tone+(pos>>2),75,255);
     /* Unison choir. Independent beating of string fundamentals and an
      * upper stretched mode, with bamboo hardness on K2. */
-    int pair=hammer?42+(vib>>2)-(sz_clamp(78-shine,0,72)>>2):id==10?29:id==6?18:id==9?24:0;
+    int pair=hammer?42+(vib>>2)-(sz_clamp(78-shine,0,72)>>2):id==10?29:id==6?18:sz_yueqin(id)?24:0;
     if (fan) pair=(pair*(128-fan))>>7;
     uint32_t delta=(inc>>14)*(hammer?24+(vib>>2):b->spread);
     uint32_t lower=inc-delta;
@@ -1872,7 +1884,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
     int high=hammer?((24+vib/5)*shine*sz_clamp((9400-freq)>>3,0,256))>>15:0;
     /* Slightly stretched third partial of the second string. On each
      * stroke the two courses excite the bridge out of phase. */
-    if (id==9) high=((8+(tool>>3))*shine*sz_clamp((8800-freq)>>3,0,256))>>15;
+    if (sz_yueqin(id)) high=((8+(tool>>3))*shine*sz_clamp((8800-freq)>>3,0,256))>>15;
     for (unsigned i=0;i<n;i++) {
         uint32_t ph=s->phase[0];
         s->phase[0]+=inc;
@@ -1911,7 +1923,7 @@ static SZ_NOINLINE void sz_family(sizhu_state *s,const sz_note *v,int32_t *out,
         int loss=128-ring;
         int fall=34+loss*loss/35+damp*7;
         if (id==6) fall-=(mix*fall)>>9;
-        if (id==9) fall-=(fall*tool)>>9;
+        if (sz_yueqin(id)) fall-=(fall*tool)>>9;
         int dec=s->level[0]*fall+s->level[3];
         s->level[0]-=dec>>16;
         s->level[3]=dec&65535;
@@ -2084,7 +2096,7 @@ static SZ_NOINLINE void sz_cycles(sizhu_state *s,const sz_note *v,int32_t *out,
     int bow=b->kind==SZ_BOW;
     int wind=!pick && !hit && !bow;
     int fan=(id==4 || id==SZ_MATOU || id==SZ_DUXIAN)?depth:0;
-    int sweep=(id==7) ? depth : 0;
+    int sweep=(SZ_HAS_LIUQIN && id==7) ? depth : 0;
     int qin_slide=(id==4 || id==SZ_DUXIAN) ? trem : 0;
     if (id==4 && !s->age)
         s->strike=(qin_slide && !fan) ? sz_clamp(tool-96,0,31) : 0;
@@ -2097,7 +2109,7 @@ static SZ_NOINLINE void sz_cycles(sizhu_state *s,const sz_note *v,int32_t *out,
         period+=((s->strike&15)-(s->strike>>4))*SIZHU_BLOCK_FRAMES;
     }
     if (roll && s->clock>=period) sz_restrike(s,hit);
-    int damp=hit ? depth : (id==7 ? tool : 0);
+    int damp=hit ? depth : ((SZ_HAS_LIUQIN && id==7) ? tool : 0);
     if (damp) ring=(ring*(128-damp))>>7;
     int rim=hit ? vib : 0;
     /* Capture the mallet position on contact, including roll strokes.
@@ -2487,8 +2499,8 @@ static SZ_NOINLINE void sz_khoomei(sizhu_state *s, int32_t *out, uint32_t n, con
     s->bright=sz_fall(s->bright,200+p[3]*4);
 }
 
-/* One chromatic octave, repeated from every C. Model indices are
- * local to this bank. The second field is the fixed sounding pitch. */
+/* One chromatic octave, repeated from every C. These are DSP model numbers,
+ * independent of the selected preset bank. The second field is the fixed sounding pitch. */
 typedef struct { uint8_t model, pitch; } sz_pad;
 static const sz_pad sz_kit[] = {
     {27,35}, {28,93}, {29,76}, {30,55}, {31,72},  /* C through E */
@@ -2506,7 +2518,7 @@ static SZ_NOINLINE void sz_restart(sizhu_state *s, const sz_note *v, int32_t *ou
 {
     s->id=id;
     s->technique=gesture;
-    s->strike=id==17 ? v->note : 0;
+    s->strike=sz_jinghu(id) ? v->note : 0;
     s->age=s->clock=s->lfo=s->slow=0;
     s->lp=s->bp=s->hiss=s->drift=s->smooth=0;
     s->rng=v->age*2654435761u+v->note*97u+1u;
@@ -2537,7 +2549,7 @@ static void sz_core_render(sizhu_state *s, const int16_t *p, const sz_note *v,
 {
     if (!n) return;
     if (n>SIZHU_BLOCK_FRAMES) n=SIZHU_BLOCK_FRAMES;
-    uint32_t id=(uint32_t)p[0]%SZ_COUNT(sz_bodies), inc=m->inc;
+    uint32_t id=sz_model((uint32_t)p[0]), inc=m->inc;
     int tone=sz_clamp(p[2]+(m->cutoff>>8),0,127);
     int morph=p[7];
     int kit=id==3;
@@ -2551,7 +2563,7 @@ static void sz_core_render(sizhu_state *s, const int16_t *p, const sz_note *v,
     if (s->id!=id) sz_restart(s,v,out,n,m,id,gesture);
     s->technique+=sz_clamp(gesture-s->technique,-6,6);
     sz_mod attack;
-    if (id==17 && s->phase[3]) {
+    if (sz_jinghu(id) && s->phase[3]) {
         /* Only phase[0] oscillates on Jinghu. Use idle unison slots
          * for the initial and previous gains and blocks remaining.
          * A light re-bow can follow a loud note or vice versa. */

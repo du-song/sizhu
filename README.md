@@ -1,27 +1,36 @@
 # SiZhu Engine · 丝竹声音引擎
 
-SiZhu is a C11 library for synthesizing 54 Chinese instrument sounds in real time. It uses fixed-point arithmetic and runs without a floating-point unit, heap, operating system or sample library.
+SiZhu is a C11 library that synthesizes 54 sounds in real time, from guzheng and erhu to percussion and overtone singing. It uses fixed-point arithmetic and runs without a floating-point unit, heap, operating system or sample library.
 
 [Public API](include/sizhu.h) · [Minimal example](examples/minimal.c) · [Instrument IDs](registry/instruments.csv) · [Listen in Studio][demo] · [简体中文](#简体中文)
 
 ## Render one erhu note
 
-From the repository root, compile the [example](examples/minimal.c) and write the audio to a file.
+From the repository root, use GNU Make and a C11 compiler to build the library and [example](examples/minimal.c).
 
 ```sh
-cc -std=c11 -O2 -Iinclude src/sizhu.c examples/minimal.c -o minimal
-./minimal > erhu.s16le
+make
+./build/minimal > build/erhu.s16le
 ```
 
 The output is 44.1 kHz mono PCM, signed 16-bit little-endian. To play it in a standard audio player, convert it to WAV with FFmpeg.
 
 ```sh
-ffmpeg -f s16le -ar 44100 -ac 1 -i erhu.s16le erhu.wav
+ffmpeg -f s16le -ar 44100 -ac 1 -i build/erhu.s16le build/erhu.wav
 ```
+
+## Choose a sound bank
+
+| Bank | Base sounds | Build | Static library |
+| --- | ---: | --- | --- |
+| Full (default) | 54 | `make BANK=full` | `build/libsizhu.a` |
+| Core | 24 | `make BANK=core` | `build/core/libsizhu.a` |
+
+[Core](registry/README.md) includes the 22 sounds in LiuShang’s instrument menu, plus suona and the 12-pad percussion kit. It omits unused waveforms, presets and instrument-specific code at compile time. In the LiuShang LS10 firmware for FM-1, Core saved about 17.6 KiB of flash compared with Full. Both builds use the same C API and can coexist. When compiling directly, define `SIZHU_BANK_CORE` for the engine and any optional display sources to select Core.
 
 ## Use the C API
 
-Compile [src/sizhu.c](src/sizhu.c) with `include/` on the header search path. The source includes all lookup tables and needs no math library.
+Add `include/` to the header search path and link the selected static library, or compile [src/sizhu.c](src/sizhu.c) directly into your project. It includes the lookup tables and needs no math library.
 
 <details>
 <summary>First audio block in C</summary>
@@ -53,7 +62,9 @@ An instrument ID selects a sound. A `sizhu_preset` holds the instrument ID and i
 
 At 44.1 kHz, each block represents about **0.73 ms of audio**. The host must keep up with that rate across all voices.
 
-Enumerate the bank with `sizhu_preset_count` and `sizhu_preset_id`. Save the [permanent instrument ID](registry/instruments.csv) in projects. The [bank order](registry/engine.json) can change. For example, erhu has ID 33 and currently occupies slot 1.
+Use `sizhu_preset_count` and `sizhu_preset_id` to enumerate the base sounds in the selected bank. Slots are zero-based and can change. Save the [permanent ID](registry/README.md) in projects. For example, erhu has ID 33 and currently occupies slot 1.
+
+`sizhu_load_preset` accepts 58 IDs in Full and 28 in Core. It returns 0 for an unavailable ID. Four IDs are shortcuts to the ends of the K4 range on two instruments. On the FM-1, turn the fourth knob on HOME or PLAY to blend from zhongruan to daruan, or from bangdi to qudi. See the [ID and K4 table](registry/README.md).
 
 ## Playing techniques
 
@@ -79,13 +90,35 @@ The [playing guide](registry/play.csv) lists the four technique controls for eac
 
 The default library contains only audio code and its data. Hosts can link [UTF-8 names and K1–K4 labels](display/README.md) with `make zh`. For a display without Chinese fonts, `make glyphs` builds a separate set of 14×14 tiles. Use `python3 tools/export.py --glyphs build/display` to include the tiles and OFL notice in a source package.
 
-## Build and test
+## Source layout and tests
 
-`make` builds `build/libsizhu.a` and `build/minimal`. With Python 3 installed, `make test-core` checks the registry and exercises all 54 instrument sounds, technique controls, variants, mixing and release. `make test` also runs the [Felucca adapter](adapters/felucca/) tests. With NumPy, `make tables` regenerates the wavetables in a temporary directory and compares them with the checked-in files.
+| Directory | Contents |
+| --- | --- |
+| [include/](include/) and [src/](src/) | Public headers, shared synthesis code and generated tables |
+| [registry/](registry/README.md) and [tools/](tools/) | Instrument IDs, playing techniques, factory settings and generators |
+| [examples/](examples/) and [tests/](tests/) | A standalone renderer and C tests |
+| [display/](display/) | Optional Chinese labels and bitmap glyphs |
+| [adapters/felucca/](adapters/felucca/) | FM-1 integration and a test host |
 
-Use `python3 tools/export.py build/standalone` for a standalone source package. For FM-1 firmware, use `python3 tools/export.py --felucca build/fm1`. The adapter handles track storage, effects settings, preset mapping and display labels.
+The tests and export tools use Python 3 (3.12 in CI). Only wavetable regeneration needs NumPy.
+
+- `make test-core` validates the registry and tests the selected bank, K1, variants, mixing and release.
+- `make test` also checks Chinese labels, any included bitmaps and the Felucca adapter when present.
+- `make BANK=core test` runs the same suite for Core. In the full checkout, `make test-banks` compares sample output by ID and checks that Core rejects Full-only IDs.
+- `make tables` regenerates the wavetables in a temporary directory and compares them with the checked-in data.
+
+Export to a **new directory**. The standalone package builds with the same commands as the repository. For FM-1 integration see the [Felucca adapter guide](adapters/felucca/README.md).
+
+```sh
+python3 tools/export.py build/standalone
+make -C build/standalone test
+python3 tools/export.py --felucca build/fm1
+python3 tools/check.py --felucca build/fm1
+```
 
 ## License and credits
+
+Copyright (C) 2026 Song Du
 
 SiZhu’s original code and instrument registry are licensed under the [Mozilla Public License 2.0 (MPL-2.0)](LICENSE).
 
@@ -101,22 +134,31 @@ SiZhu’s original code and instrument registry are licensed under the [Mozilla 
 
 ### 合成一个二胡音
 
-在仓库根目录编译并运行示例，输出 44.1 kHz 单声道、16 位有符号小端 PCM 数据。
+在仓库根目录用 GNU Make 和 C11 编译器构建库和示例。示例输出 44.1 kHz 单声道、16 位有符号小端 PCM 数据。
 
 ```sh
-cc -std=c11 -O2 -Iinclude src/sizhu.c examples/minimal.c -o minimal
-./minimal > erhu.s16le
+make
+./build/minimal > build/erhu.s16le
 ```
 
 用 FFmpeg 转成播放器可以直接打开的 WAV 文件。
 
 ```sh
-ffmpeg -f s16le -ar 44100 -ac 1 -i erhu.s16le erhu.wav
+ffmpeg -f s16le -ar 44100 -ac 1 -i build/erhu.s16le build/erhu.wav
 ```
+
+### 选择音色集
+
+| 音色集 | 基础音色 | 编译命令 | 静态库 |
+| --- | ---: | --- | --- |
+| Full（默认） | 54 | `make BANK=full` | `build/libsizhu.a` |
+| Core | 24 | `make BANK=core` | `build/core/libsizhu.a` |
+
+[Core](registry/README.md) 包含流觞菜单中的 22 种音色，另加唢呐和含 12 个打击乐音的打击乐组。编译时会裁掉不用的波表、预设和部分乐器专用代码。在 FM-1 的流觞 LS10 固件中，Core 比 Full 节省了约 17.6 KiB 的闪存空间。两版使用同一套 C 接口，编译结果可以共存。直接编译源码时，给引擎和可选显示模块同时加上 `-DSIZHU_BANK_CORE` 即可选用 Core。
 
 ### 接入 C API
 
-把 `include/` 加入头文件搜索路径，按 C11 编译 [src/sizhu.c](src/sizhu.c)。引擎自带查找表，无需数学库。[C 示例](#use-the-c-api)展示了如何合成第一个音频块。
+把 `include/` 加入头文件搜索路径，链接所选音色集的静态库，或直接把 [src/sizhu.c](src/sizhu.c) 编入项目。引擎自带查找表，无需数学库。[C 示例](#use-the-c-api)展示了如何合成第一个音频块。
 
 - 每个同时发声的音需要一个 `sizhu_voice`，首次使用前初始化一次。参数相同的声部可以共用预设。
 - 每 **32 帧**清空一次混音缓冲区，对每个发声单元调用 `sizhu_render`。引擎将音量平滑过渡到指定电平（0–32767），并将声音累加到缓冲区。全部声部混合后再限幅或转换格式。
@@ -126,7 +168,9 @@ ffmpeg -f s16le -ar 44100 -ac 1 -i erhu.s16le erhu.wav
 
 乐器 ID 决定使用哪种音色。预设（`sizhu_preset`）保存乐器 ID 和参数值。上例先用 `sizhu_load_preset` 载入二胡的[出厂参数](registry/presets.csv)，再调整弓压。
 
-用 `sizhu_preset_count` 和 `sizhu_preset_id` 遍历音色库。保存工程时使用[乐器永久 ID](registry/instruments.csv)。[音色顺序](registry/engine.json)可能变化，例如二胡的永久 ID 是 33，当前槽位是 1。
+用 `sizhu_preset_count` 和 `sizhu_preset_id` 遍历当前音色集的基础音色。槽位从 0 开始，顺序可能变化，保存工程时请使用[永久 ID](registry/README.md)。例如二胡的永久 ID 是 33，当前槽位是 1。
+
+`sizhu_load_preset` 在 Full 中接受 58 个 ID，在 Core 中接受 28 个 ID。遇到当前音色集没有的编号时返回 0。两版都提供 4 个可直接选取阮和竹笛 K4 两端的 ID。在 FM-1 的 HOME 或 PLAY 页转动第 4 个旋钮，阮可以从中阮过渡到大阮，竹笛可以从梆笛过渡到曲笛。详见 [ID 与 K4 对照表](registry/README.md)。
 
 ### 演奏技法
 
@@ -154,11 +198,13 @@ ffmpeg -f s16le -ar 44100 -ac 1 -i erhu.s16le erhu.wav
 
 ### 构建与测试
 
-运行 `make` 构建 `build/libsizhu.a` 和 `build/minimal`。安装 Python 3 后，运行 `make test-core` 核对乐器注册表，测试全部 54 种音色、技法参数、变体、混音和松键。运行 `make test` 还会测试 [Felucca 适配器](adapters/felucca/)。安装 NumPy 后，可运行 `make tables` 在临时目录重建波表，与仓库中的文件比对。
+测试和导出工具使用 Python 3，持续集成使用 3.12。`make test-core` 核对注册表，测试当前音色集、K1 控制、变体、混音和松键。`make test` 还会检查中文标签，以及源码包中包含的点阵和 Felucca 适配器。用 `make BANK=core test` 测试 Core。在完整仓库中运行 `make test-banks`，可逐采样比对两版的共用音色，并验证 Core 会拒绝未收录的 ID。重建波表时需要 NumPy，运行 `make tables` 可在临时目录重建并与仓库中的波表比对。
 
-运行 `python3 tools/export.py build/standalone` 导出独立源码包。接入 FM-1 固件时，运行 `python3 tools/export.py --felucca build/fm1`。适配器负责轨道存储、效果设置、预设映射和显示标签。
+导出时请指定尚不存在的目录。运行 `python3 tools/export.py build/standalone` 导出独立源码包，再用 `make -C build/standalone test` 验证。接入 FM-1 固件时，运行 `python3 tools/export.py --felucca build/fm1`。详见[目录与导出命令](#source-layout-and-tests)和 [Felucca 适配器说明](adapters/felucca/README.md)。
 
 ### 许可与致谢
+
+Copyright (C) 2026 Song Du
 
 丝竹原创代码和乐器注册表按 [Mozilla 公共许可证 2.0（MPL-2.0）](LICENSE) 授权。
 

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du
  * A single erhu note. Write signed 16-bit mono PCM to stdout. */
 #include <stdio.h>
 #ifdef _WIN32

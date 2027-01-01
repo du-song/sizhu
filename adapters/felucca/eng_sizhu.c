@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du
  * Include in the host translation unit after its DSP and track definitions.
  * Use the host's tables, amplitude ramp and voice layout directly. */
 #include "../../include/sizhu_state.h"
@@ -40,30 +41,22 @@ static const preset_t sz_bank[] = {
 #include "../../src/presets.inc"
 };
 #undef SZ
-static const char *const sz_names[] = {
-    "ZHENG","ERHU","ZHUDI","KIT","QIN","PIPA","RUAN","LIUQ",
-    "SANX","YUEQ","KONGH","YANGQ","BZHNG","BQING","GAOHU","ZHU",
-    "BANHU","JINGH","XIAO","DONGDI","XUN","PAIX","SHENG","SUONA",
-    "GUAN","HULU","BAWU","DAGU","BANGU","MUYU","LUO","BO",
-    "DUXIAN","BRAWAP","BILI","BSHENG","PENGLING","BANGZI","PAIGU",
-    "MATOU","ZHUI","LUSH","TANG","XLUO","SHOUGU",
-    "YUNLUO","DAHU","RAWAP","YEHU","ERXIAN","XBO","ASHENG","KOUX","KHOO"
-};
-_Static_assert(NELEM(sz_names)==NELEM(sz_bodies) && NELEM(sz_zh)==NELEM(sz_bank)
+_Static_assert(NELEM(sz_names)==SZ_BANK_COUNT && NELEM(sz_zh)==NELEM(sz_bank)
                && NELEM(sz_bank)==NELEM(sz_names),"instrument count");
 static const char *sz_active_name(const track_t *t)
 {
-    int id=t->p[P_E0], value=t->p[P_E7];
+    unsigned slot=(uint32_t)t->p[P_E0]%NELEM(sz_zh);
+    int id=sz_model(slot), value=t->p[P_E7];
     if (id==2 && (value==0 || value==127)) return value?SZ_TX_QU:SZ_TX_BANG;
     if (id==6 && (value==0 || value==127)) return value?SZ_TX_DA:SZ_TX_ZHONG;
-    return sz_zh[(uint32_t)id%NELEM(sz_zh)];
+    return sz_zh[slot];
 }
 /* The full name of a model. The narrow places show sz_zh. */
 static const char *sz_full(uint32_t id)
 {
     id%=NELEM(sz_zh);
     for (uint32_t i=0;i<NELEM(sz_wide);i++)
-        if (sz_wide[i].slot==id) return sz_wide[i].name;
+        if (sz_wide[i].slot==sz_model(id)) return sz_wide[i].name;
     return sz_zh[id];
 }
 static const char *sz_wide_name(const track_t *t)
@@ -74,7 +67,7 @@ static const char *sz_wide_name(const track_t *t)
 }
 static const param_desc_t *sz_desc(const track_t *t, uint32_t k)
 {
-    unsigned id=(uint32_t)t->p[P_E0]%NELEM(sz_bodies);
+    unsigned id=sz_model((uint32_t)t->p[P_E0]);
     static const param_desc_t inst={"INST",F_ENUM,0,NELEM(sz_zh)-1,0,sz_zh,0};
     enum { YAO,LUN,FAN,HUA,ROU,SAO,CHAN,QI,GUA,YIN,AN,JIAO,MEN,QIN,GUN,TAN,LUNY,
            ZHU,FZ,ZHI,BO,GONG,YA,TU,SHE,DI,AIR,FU,HE,BIAN,LI,DIAN,TREM,BOLI,KOU,SHEWEI,ZUNI,HOUYA,DIYIN };

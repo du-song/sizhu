@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Song Du
 """Broad register anchors, H1-H10. Synthetic, relative to the loudest band.
 Render at two-semitone intervals for continuous runtime interpolation."""
 import math
@@ -128,11 +129,13 @@ def rows(i):
             wood=max(0,1-abs(k-68)/4)
             h[2]*=1+0.87*wood*.94
         yield [round(112*x/math.hypot(*h)) for x in h]
-def tables(f):
+def tables(f, selected):
     ids=list(anchors)
     assert (6 in ids)==(47 in ids)
     print('static const uint8_t sz_colour[][28][10] = {',file=f)
     for i in ids:
+        if i not in selected:
+            print('#ifndef SIZHU_BANK_CORE', file=f)
         print('    { /* model',i,'*/',file=f)
         bank=list(rows(i))
         if i in (49,51):
@@ -144,4 +147,6 @@ def tables(f):
                 bank[j]=[round(112*x/math.hypot(*h)) for x in h]
         for row in bank:print('        {'+','.join(map(str,row))+'},',file=f)
         print('    },',file=f)
+        if i not in selected:
+            print('#endif', file=f)
     print('};',file=f)

@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MPL-2.0 */
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du */
 #include "sizhu.h"
 #include "sizhu_zh.h"
 #include <assert.h>
@@ -39,12 +40,21 @@ int main(void)
     }
     assert(count == sizhu_preset_count() + 4);
     assert(!strcmp(sizhu_zh_name(33), "二胡"));
+#ifdef SIZHU_BANK_CORE
+    assert(!sizhu_zh_name(25));
+#else
     assert(!strcmp(sizhu_zh_name(25), "民间热瓦普"));
+#endif
     assert(!strcmp(sizhu_zh_name(99), "曲笛"));
     assert(!strcmp(sizhu_zh_technique(33, 3), "弓压"));
     assert(!strcmp(sizhu_zh_technique(99, 3), "花舌"));
     assert(!sizhu_zh_technique(33, 0) && !sizhu_zh_technique(33, 5));
 #ifdef TEST_GLYPHS
+#ifdef SIZHU_BANK_CORE
+    assert(!sizhu_zh_glyph(0x4e09)); /* 三 in 三弦 is Full-only. */
+#else
+    assert(sizhu_zh_glyph(0x4e09));
+#endif
     assert(!sizhu_zh_glyph(0) && !sizhu_zh_glyph(0x14e8c));
     assert(sizhu_zh_glyph(0x4e8c)); /* 二 */
     puts("Bitmap coverage passed");

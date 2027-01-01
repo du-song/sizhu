@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
+// Copyright (C) 2026 Song Du
 // Minimal host for the MIT Felucca Engines interface.
 #include <assert.h>
 #include <stdint.h>
@@ -19,6 +20,8 @@ static void *state[NPART];
 #define ENG_MEM(part) state[part]
 #define ENG_MEM_FITS(name, bytes) _Static_assert((bytes) <= UINT16_MAX, name " exceeds engine_t.mem")
 #include "eng_sizhu.c"
+enum { ENGI_SIZHU = 15, NENGINES = 16 };
+#include "sizhu_index.h"
 
 static uint64_t render(unsigned part, unsigned id, int use_k1)
 {
@@ -51,6 +54,7 @@ static uint64_t render(unsigned part, unsigned id, int use_k1)
     return energy;
 }
 
+#ifndef SIZHU_BANK_CORE
 static void jinghu_release(void)
 {
     track_t *t = &trk[0];
@@ -71,17 +75,30 @@ static void jinghu_release(void)
     ENG_SIZHU.render(t, v, mix, CTL, &m);
     for (unsigned i = 0; i < CTL; ++i) assert(mix[i] == 0);
 }
+#endif
 
 int main(void)
 {
-    assert(ENG_SIZHU.npresets == NELEM(sz_bodies));
+    assert(ENG_SIZHU.npresets == NELEM(sz_ids));
     for (unsigned part = 0; part < NPART; part++) {
         state[part] = malloc(ENG_SIZHU.mem);
         if (!state[part]) return EXIT_FAILURE;
     }
+#ifdef SIZHU_BANK_CORE
+    assert(ENG_SIZHU.npresets == 24);
+#else
+    assert(ENG_SIZHU.npresets == 54);
     jinghu_release();
+#endif
     for (unsigned i = 0; i < ENG_SIZHU.npresets; i++) {
         uint64_t a = render(0, i, 0);
+        assert(sz_ids[i] != 0);
+        assert(sz_active_name(&trk[0]) && sz_wide_name(&trk[0]));
+        if (sz_ids[i] == 26) {
+            assert(!strcmp(sz_names[i], "BRAWAP"));
+            assert(sz_wide_name(&trk[0]) != sz_active_name(&trk[0]));
+        }
+        for (int k = P_E4; k <= P_E7; k++) assert(sz_desc(&trk[0], k));
         assert(a == render(1, i, 0));
         assert(a != render(1, i, 1));
     }

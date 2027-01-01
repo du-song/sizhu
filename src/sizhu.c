@@ -1,4 +1,5 @@
-/* SPDX-License-Identifier: MPL-2.0 */
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Song Du */
 #include "sizhu.h"
 #include "tables.h"
 
@@ -43,8 +44,8 @@ static const sizhu_preset bank[] = {
 #include "presets.inc"
 };
 #undef SZ
-_Static_assert(sizeof bank / sizeof *bank == sizeof sz_bodies / sizeof *sz_bodies,
-               "one preset per instrument model");
+_Static_assert(sizeof bank / sizeof *bank == SZ_BANK_COUNT,
+               "one preset per bank slot");
 
 unsigned sizhu_preset_count(void)
 {

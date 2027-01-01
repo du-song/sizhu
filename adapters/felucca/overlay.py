@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 Song Du
 """Emit a firmware overlay for hosts that include eng_sizhu.c directly."""
 from pathlib import Path
 import shutil
